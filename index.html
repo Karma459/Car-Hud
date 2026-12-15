@@ -2,11 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Car HUD Demo</title>
+<title>Car HUD</title>
 <style>
   body { margin: 16px; font: 16px system-ui; background: #10151a; color: white; }
   .preview { position: relative; max-width: 520px; margin: 12px 0; overflow: hidden; border-radius: 12px; }
-  video { display: block; width: 100%; aspect-ratio: 3 / 4;
+  video { display: block; width: 100%; aspect-ratio: 4 / 5;
           object-fit: cover; background: #202830; }
   /* LABEL LOOK: compact callout, pointer and anchor. */
   .hud { position: absolute; inset: 0 auto auto 0; width: 0; height: 0;
@@ -36,12 +36,25 @@
 
   summary { cursor: pointer; padding: 5px 0; }
   @media (prefers-reduced-motion: reduce) { .hud { transition: none; } }
-  button { padding: 12px; }
+  .top,.actions { display:flex; align-items:center; gap:10px; max-width:520px; }
+  .top { justify-content:space-between; margin-bottom:10px; }
+  .top h1 { margin:0; font-size:22px; letter-spacing:.015em; }
+  .top small { color:#c3d0db; white-space:nowrap; }
+  .actions button { flex:1; }
+  .readout { box-sizing:border-box; max-width:520px; padding:8px 10px; background:#192631; border-radius:8px; }
+  .readout p { margin:2px 0; font-size:13px; overflow-wrap:anywhere; }
+  #quick-id { color:#f5d36f; font-weight:650; }
+  button { padding:12px; min-height:44px; border:1px solid #486171; border-radius:8px; background:#263846; color:white; }
+  button:disabled { opacity:.5; }
+  #camera { background:#eac55d; color:#111820; border-color:#eac55d; font-weight:700; }
+
 </style>
 <body>
-  <h1>Car HUD Demo</h1>
+  <header class="top"><h1>Car HUD</h1><small>v0.9 · field test</small></header>
+  <div class="actions">
   <button id="camera">Start Camera</button>
   <button id="capture" type="button" disabled>Save Frame</button>
+  </div>
   <div class="preview">
     <video id="preview" autoplay muted playsinline></video>
     <div class="hud" id="hud" hidden>
@@ -54,7 +67,10 @@
       </div>
     </div>
   </div>
-  <p id="status" role="status">Tap Start Camera to begin.</p>
+  <div class="readout">
+    <p id="status" role="status">Start the camera, then tap a parked car.</p>
+    <p id="quick-id" aria-live="polite">Live ID off</p>
+  </div>
   <section id="last-scan" hidden aria-labelledby="scan-title">
     <strong id="scan-title">Last scan · not a live tag</strong>
     <p id="scan-result" role="status"></p>
@@ -66,7 +82,7 @@
     </details>
     <button id="clear-scan" type="button">Clear last scan</button>
   </section>
-  <details class="setup">
+  <details class="setup" id="live-setup">
     <summary>Live identification setup</summary>
     <p>When enabled, tapping a car sends a cropped JPEG to your Worker and Cloudflare Workers AI, one frame per tap. Keep people and plates out of frame. No video or audio is sent.</p>
     <label for="worker">Worker URL</label><br>
@@ -78,6 +94,7 @@
     <button id="disable-vision" type="button">Turn ID Off</button>
     <p id="vision-status" role="status">Live ID is off. The tracker still works.</p>
   </details>
+  <details class="setup"><summary>Verify with a VIN (optional)</summary>
   <form id="vin-form">
     <label for="vin">VIN lookup (optional)</label><br>
     <input id="vin" type="text" autocomplete="off" autocapitalize="characters"
@@ -85,6 +102,7 @@
     <button id="decode" type="submit">Decode VIN</button>
     <p id="lookup-status" role="status">Only a VIN you submit is sent to NHTSA.</p>
   </form>
+  </details>
   <details id="details">
     <summary>Vehicle details</summary>
     <ul id="facts"><li>No vehicle identified yet.</li></ul>
@@ -95,12 +113,12 @@
     <p><a id="frame-link" download="car-hud-frame.jpg">Download JPEG</a></p>
     <img id="saved-frame" alt="Camera frame you saved">
   </details>
-  <p><small>HUD v0.8 · live ID test build</small></p>
+  <p><small>HUD v0.9 · vehicle lock + live ID</small></p>
 <script>
 const $ = id => document.getElementById(id);
 const button = $('camera'), video = $('preview'), tag = $('tag'), info = $('status');
 const hud = $('hud'), leader = $('leader'), capture = $('capture');
-const W = 144, H = 192;
+const W = 160, H = 200;
 const sampleFrame = document.createElement('canvas');
 sampleFrame.width = W;
 sampleFrame.height = H;
@@ -221,46 +239,149 @@ video.addEventListener('click', event => {
   const b = video.getBoundingClientRect();
   const x = clamp(Math.round((event.clientX - b.left) * W / b.width), 6, W - 7);
   const y = clamp(Math.round((event.clientY - b.top) * H / b.height), 6, H - 7);
-  const refs = anchors(x, y);
+  const box = chooseBox(freshBoxes(),{x,y});
+  const refs = anchors(x,y);
   resetVisionTarget();
-  misses = 0;
-  if (!refs.length) {
-    target = null;
-    hud.hidden = true;
-    info.textContent = 'No tracking anchor. Tap a badge or light edge to pin the tag.';
-    if (vision && !vinBound) identifyTarget({x,y},null);
-    return;
-  }
-  target = { x, y, anchors:refs };
-  showTag(x, y, true);
-  info.textContent = 'Tracking a visual detail. Pan slowly.';
-  if (!vinBound && vision) identifyTarget({x,y},target);
-  else if (!vinBound) visionStatus.textContent = 'Tracking only: enable Live ID to identify a car.';
+  misses=0;
+  target = box ? {kind:'vehicle', box, lostAt:0} :
+    refs.length ? {kind:'patch', x,y,anchors:refs, created:performance.now()} : null;
+  hud.hidden = !target;
+  if (box) drawVehicle(box,true);
+  else if (target) showTag(x,y,true);
+  info.textContent = box ? 'Vehicle locked' :
+    target ? 'Detail lock · whole-car detection not available here' : 'No tracking lock · scan still works';
+  if (!vinBound && vision) identifyTarget({x,y,box},target);
+  else if (!vinBound) $('quick-id').textContent = 'Live ID off · tracking only';
 });
 
+function dropLock() {
+  hud.hidden=true;
+  target=display=null;
+  vinBound=false;
+  blankIdentity();
+  info.textContent='Tracking lost · tap the car again';
+}
 function track() {
-  if (!target || !readFrame()) return;
-  const match = locate(gray, target, misses>=2 ? 18 : 13);
+  if (!target) return;
+  if (target.kind==='vehicle') {
+    if (performance.now()-boxTime>950 || (target.lostAt && performance.now()-target.lostAt>550))
+      dropLock();
+    return; // Vehicle boxes are updated independently, when the next model result arrives.
+  }
+  if (!readFrame()) return;
+  const candidate=chooseBox(freshBoxes(),target);
+  if (candidate && boxTime>=target.created) {
+    target.kind='vehicle'; target.box=candidate; target.lostAt=0;
+    info.textContent='Vehicle locked'; drawVehicle(candidate); return;
+  }
+  const match=locate(gray,target,misses>=2?15:11);
   if (!match) {
-    misses++;
-    if (misses >= 4) hud.hidden = true; // Hide the stale label while looking nearby.
-    if (misses >= 8) {
-      target = display = null;
-      // The anchor is gone; the already captured frame can still finish in Last scan.
-      vinBound = false;
-      blankIdentity();
-      info.textContent = 'Lost the tracking anchor. Tap a badge or light edge to pin again.';
-    }
+    if (++misses>=3) hud.hidden=true;
+    if (misses>=6) dropLock();
     return;
   }
-  misses = 0;
-  target.x = match.x;
-  target.y = match.y;
-  showTag(match.x, match.y);
+  misses=0;
+  target.x=match.x; target.y=match.y;
+  showTag(match.x,match.y);
+}
+
+// Whole-vehicle detector: images stay on the phone. Only model assets download.
+const detectorFrame=document.createElement('canvas');
+detectorFrame.width=256;detectorFrame.height=320;
+const detectorCtx=detectorFrame.getContext('2d');
+let detectorPromise, detectorTimer, detectorSession=0, boxes=[], boxTime=-Infinity;
+function loadScript(url, integrity) {
+  return new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    s.src=url; s.integrity='sha384-'+integrity; s.crossOrigin='anonymous';
+    const timeout=setTimeout(()=>{s.remove();reject(Error('Detector download timed out.'));},18000);
+    s.onload=()=>{clearTimeout(timeout);resolve();};
+    s.onerror=()=>{clearTimeout(timeout);s.remove();reject(Error('Detector script could not load.'));};
+    document.head.append(s);
+  });
+}
+function getDetector() {
+  if (!detectorPromise) detectorPromise=(async()=>{
+    if (!window.tf) await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js',
+      'vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre');
+    if (!window.cocoSsd) await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js',
+      '7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl');
+    return window.cocoSsd.load({base:'lite_mobilenet_v2'});
+  })().catch(err=>{detectorPromise=null;throw err;});
+  return detectorPromise;
+}
+const freshBoxes=()=>performance.now()-boxTime<650?boxes:[];
+function chooseBox(list,point) {
+  // Never assign a neighboring car simply because it is the nearest.
+  return list.filter(b=>point.x>=b.x && point.x<=b.x+b.w &&
+    point.y>=b.y && point.y<=b.y+b.h)
+    .sort((a,b)=>b.score-a.score || a.w*a.h-b.w*b.h)[0]||null;
+}
+function overlap(a,b) {
+  const w=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x));
+  const h=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
+  return w*h/(a.w*a.h+b.w*b.h-w*h);
+}
+function sameBox(prev,list) {
+  const ranked=list.map(b=>[overlap(prev,b),b]).filter(([n])=>n>=0.28)
+    .sort((a,b)=>b[0]-a[0]);
+  return ranked.length && !(ranked[1] && ranked[0][0]-ranked[1][0]<0.12)?ranked[0][1]:null;
+}
+function drawVehicle(b,reset) {
+  showTag(clamp(b.x+b.w*0.68,5,W-5),clamp(b.y+b.h*0.28,5,H-5),reset);
+}
+async function startDetector() {
+  const token=++detectorSession;
+  const active=()=>!!stream&&token===detectorSession;
+  boxes=[];boxTime=-Infinity;
+  try {
+    const model=await getDetector();
+    if (!active()) return;
+    if (!target) info.textContent='Vehicle detection ready · tap inside the car';
+    const update=async()=>{
+      if (!active()) return;
+      if (video.readyState>=2 && video.videoWidth && video.videoHeight) {
+        const w=detectorFrame.width,h=detectorFrame.height;
+        const s=Math.max(w/video.videoWidth,h/video.videoHeight);
+        detectorCtx.drawImage(video,(w-video.videoWidth*s)/2,(h-video.videoHeight*s)/2,
+          video.videoWidth*s,video.videoHeight*s);
+        const items=await model.detect(detectorFrame,12,0.40);
+        if (!active()) return;
+        boxes=items.filter(d=>['car','truck','bus'].includes(d.class)).map(d=>{
+          const [x,y,bw,bh]=d.bbox;
+          return {x:x*W/w,y:y*H/h,w:bw*W/w,h:bh*H/h,score:d.score};
+        }).filter(b=>b.w>13&&b.h>10);
+        boxTime=performance.now();
+        if (target?.kind==='vehicle') {
+          const match=sameBox(target.box,boxes);
+          if (match) {
+            target.box=match;target.lostAt=0;drawVehicle(match);
+            info.textContent='Vehicle locked';
+          } else {
+            hud.hidden=true; // Don't leave the old ID floating over the pavement.
+            target.lostAt ||= boxTime;
+            info.textContent='Looking for the same vehicle…';
+          }
+        }
+      }
+      detectorTimer=setTimeout(()=>update().catch(onFailure),180);
+    };
+    function onFailure(){
+      if (!active()) return;
+      if (target?.kind==='vehicle') dropLock();
+      boxes=[];boxTime=-Infinity;
+      info.textContent='Whole-car detector unavailable · detail lock still works';
+    }
+    await update().catch(onFailure);
+  } catch {
+    if(active() && !target) info.textContent='Whole-car detector unavailable · tap a distinct detail';
+  }
 }
 
 function stop() {
   clearInterval(timer);
+  clearTimeout(detectorTimer);
+  detectorSession++; boxes=[]; boxTime=-Infinity;
   stream?.getTracks().forEach(t => t.stop());
   stream = target = display = null;
   resetVisionTarget(false);
@@ -283,8 +404,9 @@ button.addEventListener('click', async () => {
     await video.play();
     button.textContent = 'Stop Camera';
     capture.disabled = false;
-    info.textContent = 'Frame one parked car and tap a badge or light edge.';
+    info.textContent = 'Loading whole-car detection · you can still tap to scan';
     timer = setInterval(track, 85);
+    startDetector();
   } catch {
     stop();
     info.textContent = 'Use the HTTPS link in Safari and allow camera access.';
@@ -438,6 +560,8 @@ $('enable-vision').addEventListener('click', () => {
     try { localStorage.setItem('car-hud-worker',url.origin); } catch {}
     $('access').value = '';
     visionStatus.textContent = 'Live ID on. Tap a car to allow a frame check.';
+    $('quick-id').textContent='Live ID ready · tap a car';
+    $('live-setup').open=false;
   } catch {
     visionStatus.textContent = 'Enter your HTTPS workers.dev URL and access code (24+ characters).';
   }
@@ -454,19 +578,24 @@ $('disable-vision').addEventListener('click', () => {
   cancelVisionRequest();
   if (!keepVin) blankIdentity();
   visionStatus.textContent = 'Live ID off. Tracking and VIN lookup still work.';
+  $('quick-id').textContent='Live ID off';
 });
 function cropForID(p) {
   const w = video.videoWidth, h = video.videoHeight, ratio = W/H;
   if (!w || !h) return null;
   const visibleW = Math.min(w,h*ratio), visibleH = visibleW/ratio;
   const viewLeft = (w-visibleW)/2, viewTop = (h-visibleH)/2;
-  const cw = visibleW*0.80, ch = visibleH*0.72;
-  const x = clamp(viewLeft+p.x/W*visibleW-cw/2,viewLeft,viewLeft+visibleW-cw);
-  const y = clamp(viewTop+p.y/H*visibleH-ch/2,viewTop,viewTop+visibleH-ch);
-  const c = document.createElement('canvas'), scale = Math.min(1,640/Math.max(cw,ch));
+  const b=p.box;
+  const cw = visibleW*(b?clamp(b.w*1.30/W,0.44,1):0.94);
+  const ch = visibleH*(b?clamp(b.h*1.50/H,0.36,1):0.91);
+  const cx=b?b.x+b.w/2:p.x, cy=b?b.y+b.h/2:p.y;
+  const x=clamp(viewLeft+cx/W*visibleW-cw/2,viewLeft,viewLeft+visibleW-cw);
+  const y=clamp(viewTop+cy/H*visibleH-ch/2,viewTop,viewTop+visibleH-ch);
+  const c=document.createElement('canvas'), scale=Math.min(1,768/Math.max(cw,ch));
   c.width = Math.round(cw*scale); c.height = Math.round(ch*scale);
   c.getContext('2d').drawImage(video,x,y,cw,ch,0,0,c.width,c.height);
-  return c.toDataURL('image/jpeg',0.62);
+  const jpeg=c.toDataURL('image/jpeg',0.69);
+  return jpeg.length>270000?c.toDataURL('image/jpeg',0.52):jpeg;
 }
 function hold(ms,signal) {
   return new Promise((resolve,reject)=>{
@@ -478,6 +607,7 @@ function hold(ms,signal) {
 }
 function showScan(result,note,image) {
   $('last-scan').hidden = false;
+  $('quick-id').textContent=result;
   $('scan-result').textContent = result;
   $('scan-note').textContent = note || '';
   if (image !== undefined) {
@@ -491,6 +621,7 @@ $('clear-scan').addEventListener('click',()=>{
   cancelVisionRequest();
   if (target && !vinBound) blankIdentity();
   $('last-scan').hidden = true;
+  $('quick-id').textContent=vision?'Live ID ready · tap a car':'Live ID off';
   $('scan-preview').hidden = true;
   $('scan-image').removeAttribute('src');
 });
@@ -517,7 +648,7 @@ async function identifyTarget(point, anchor, epoch=generation) {
       if (!image || image.length>270000) throw Error('Could not capture a small JPEG.');
       stage = 'connection';
       visionStatus.textContent = 'Contacting Worker…';
-      showScan('Contacting Worker…','One cropped frame from your tap.',image);
+      showScan('Contacting Worker…',point.box?'Crop: vehicle outline.':'Crop: wider camera view (no vehicle lock).',image);
       deadline = setTimeout(()=>ctrl.abort(),19000);
       spent++;
       const res = await fetch(mode.endpoint,{method:'POST',credentials:'omit',signal:ctrl.signal,
@@ -536,7 +667,8 @@ async function identifyTarget(point, anchor, epoch=generation) {
         (data.year_from===data.year_to ? String(data.year_from) : data.year_from+'–'+data.year_to) : 'Year unverified';
       const source = mode.demo ? 'Simulated only · no frame sent.' : 'Worker responded · visual guess, not VIN-verified.';
       const clues = Array.isArray(data.clues) ? data.clues.filter(x=>typeof x==='string').slice(0,3) : [];
-      showScan(label,source+(mode.demo?'':' '+years+(clues.length?' · '+clues.join(' · '):'')));
+      showScan(label,source+(mode.demo?'':' '+years+(clues.length?' · '+clues.join(' · '):'')+
+        (point.box?' · Vehicle outline crop.':' · Wider view; no vehicle lock at tap.')));
       if (pinned()) {
         $('tag-name').textContent = label;
         $('tag-data').textContent = mode.demo ? 'SIMULATED · NOT AN ID' : 'Likely · '+years;
@@ -547,7 +679,10 @@ async function identifyTarget(point, anchor, epoch=generation) {
     } else {
       const hint=typeof data.next_view==='string' && data.next_view.trim() ?
         data.next_view.slice(0,125) : 'Try a clearer front three-quarter or rear view.';
-      showScan('Couldn’t identify','Worker responded. '+hint);
+      showScan('Couldn’t identify',data.reason==='format_mismatch' ?
+        'Worker responded, but the model reply was not readable. This is not a tracking failure.' :
+        'Worker responded without a reliable match. '+hint+
+        (point.box?' Vehicle outline crop.':' Wider view; no vehicle lock at tap.'));
       if (pinned()) {
         $('tag-name').textContent = 'Uncertain';
         $('tag-data').textContent = 'Better view needed';
