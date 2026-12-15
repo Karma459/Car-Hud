@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Car HUD Demo</title>
+<style>
+  body { margin: 16px; font: 16px system-ui; background: #10151a; color: white; }
+  .preview { position: relative; max-width: 520px; margin: 12px 0; }
+  video { display: block; width: 100%; aspect-ratio: 3 / 4;
+          object-fit: cover; background: #202830; }
+  .tag { position: absolute; top: 12px; left: 12px; pointer-events: none;
+         background: #10151a; padding: 10px; border-left: 4px solid #ffd54a; }
+  button { padding: 12px; }
+</style>
+<body>
+  <h1>Car HUD Demo</h1>
+  <button id="camera">Start Camera</button>
+  <div class="preview">
+    <video id="preview" autoplay muted playsinline></video>
+    <div class="tag" id="tag" hidden>
+      <strong>2021 Example SUV</strong><br>
+      $18,500 · 42,000 miles<br>
+      <small>Sample data</small>
+    </div>
+  </div>
+  <p id="status" role="status">Tap Start Camera to begin.</p>
+<script>
+  const button = document.querySelector('#camera');
+  const video = document.querySelector('#preview');
+  const tag = document.querySelector('#tag');
+  const status = document.querySelector('#status');
+  let stream;
+
+  function stop() {
+    stream?.getTracks().forEach(track => track.stop());
+    stream = undefined;
+    video.srcObject = null;
+    tag.hidden = true;
+    button.textContent = 'Start Camera';
+    status.textContent = 'Camera off.';
+  }
+
+  button.addEventListener('click', async () => {
+    if (stream) return stop();
+    if (!navigator.mediaDevices?.getUserMedia) {
+      status.textContent = 'Open the HTTPS version in Safari.';
+      return;
+    }
+    button.disabled = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+      tag.hidden = false;
+      button.textContent = 'Stop Camera';
+      status.textContent = 'Camera on. The label is fixed and uses sample data.';
+    } catch (err) {
+      stop();
+      status.textContent = 'Could not start camera. Check Safari camera permission.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  window.addEventListener('pagehide', stop);
+</script>
+</body>
+</html>
