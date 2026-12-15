@@ -29,6 +29,11 @@
           font: inherit; text-transform: uppercase; }
   a { color: #ffe086; }
   #saved-frame { width: 100%; border-radius: 8px; }
+  #last-scan { box-sizing: border-box; max-width: 520px; padding: 10px; margin: 10px 0; border: 1px solid #49606e; border-radius: 8px; }
+  #last-scan p { margin: 6px 0; }
+  #scan-image { display:block; width:100%; max-width:240px; max-height:240px; object-fit:contain; border-radius:6px; }
+  #clear-scan { margin-top:8px; }
+
   summary { cursor: pointer; padding: 5px 0; }
   @media (prefers-reduced-motion: reduce) { .hud { transition: none; } }
   button { padding: 12px; }
@@ -44,18 +49,29 @@
       <span class="anchor" aria-hidden="true"></span>
       <!-- LABEL TEXT: short lines only; fuller details belong below the camera. -->
       <div class="tag" id="tag">
-        <strong id="tag-name">Unidentified vehicle</strong><br>
+        <strong id="tag-name">Vehicle not identified</strong><br>
         <span id="tag-data">Tap a detail to track</span>
       </div>
     </div>
   </div>
   <p id="status" role="status">Tap Start Camera to begin.</p>
+  <section id="last-scan" hidden aria-labelledby="scan-title">
+    <strong id="scan-title">Last scan · not a live tag</strong>
+    <p id="scan-result" role="status"></p>
+    <p id="scan-note"></p>
+    <details id="scan-preview" hidden>
+      <summary>View the frame used for this scan</summary>
+      <img id="scan-image" alt="Exact cropped camera frame used for the last scan">
+      <p><small>This preview is shown on your phone and clears when you reload.</small></p>
+    </details>
+    <button id="clear-scan" type="button">Clear last scan</button>
+  </section>
   <details class="setup">
     <summary>Live identification setup</summary>
-    <p>When enabled, tapping a car sends a cropped JPEG to your Worker and OpenAI, with at most one automatic retry per target. Keep people and plates out of frame. No video or audio is sent.</p>
+    <p>When enabled, tapping a car sends a cropped JPEG to your Worker and Cloudflare Workers AI, one frame per tap. Keep people and plates out of frame. No video or audio is sent.</p>
     <label for="worker">Worker URL</label><br>
     <input id="worker" type="url" placeholder="https://…workers.dev" spellcheck="false" autocomplete="off"><br>
-    <label for="access">HUD access code (not your OpenAI key)</label><br>
+    <label for="access">HUD access code (not your Cloudflare password)</label><br>
     <input id="access" type="password" autocomplete="off" maxlength="256"><br>
     <button id="enable-vision" type="button">Enable Live ID</button>
     <button id="demo-vision" type="button">Try Simulated ID</button>
@@ -79,7 +95,7 @@
     <p><a id="frame-link" download="car-hud-frame.jpg">Download JPEG</a></p>
     <img id="saved-frame" alt="Camera frame you saved">
   </details>
-  <p><small>HUD v0.6 · live ID + VIN verification</small></p>
+  <p><small>HUD v0.8 · live ID test build</small></p>
 <script>
 const $ = id => document.getElementById(id);
 const button = $('camera'), video = $('preview'), tag = $('tag'), info = $('status');
@@ -113,11 +129,11 @@ function pixels(x, y) {
       a.push(gray[(y + j) * W + x + i]);
   return a;
 }
-function find(frame, p) {
+function find(frame, p, radius = 13) {
   let best = { error: Infinity }, other = Infinity;
   const scores = [];
-  for (let y = Math.max(6, p.y - 14); y <= Math.min(H - 7, p.y + 14); y++) {
-    for (let x = Math.max(6, p.x - 14); x <= Math.min(W - 7, p.x + 14); x++) {
+  for (let y = Math.max(6, p.y - radius); y <= Math.min(H - 7, p.y + radius); y++) {
+    for (let x = Math.max(6, p.x - radius); x <= Math.min(W - 7, p.x + radius); x++) {
       let sum = 0, k = 0;
       for (let j = -6; j <= 6; j += 2)
         for (let i = -6; i <= 6; i += 2)
@@ -130,7 +146,35 @@ function find(frame, p) {
   for (const hit of scores)
     if (Math.max(Math.abs(hit.x - best.x), Math.abs(hit.y - best.y)) > 5)
       other = Math.min(other, hit.error);
-  return best.error < 26 && other - best.error > 4 ? best : null;
+  return best.error < 26 && other - best.error > 4 ? {...best, gap:other-best.error} : null;
+}
+
+// Keep up to three fixed reference patches around the tap. Agreement prevents
+// a single reflection, edge, or passing feature from taking over the tag.
+function anchors(x,y) {
+  const offsets=[[0,0],[-12,0],[12,0],[0,-12],[0,12],[-11,-11],[11,-11],[-11,11],[11,11]];
+  const candidates=[];
+  for (const [dx,dy] of offsets) {
+    const px=x+dx, py=y+dy;
+    if(px<6 || py<6 || px>W-7 || py>H-7) continue;
+    const sample=pixels(px,py), avg=sample.reduce((a,b)=>a+b,0)/sample.length;
+    const texture=sample.reduce((a,b)=>a+(b-avg)**2,0)/sample.length;
+    if(texture>=65) candidates.push({dx,dy,sample,texture});
+  }
+  return candidates.sort((a,b)=>b.texture-a.texture).slice(0,3);
+}
+function locate(frame,p,radius) {
+  const probes=p.anchors.map(a=>{
+    const hit=find(frame,{x:p.x+a.dx,y:p.y+a.dy,sample:a.sample},radius);
+    return hit && {x:hit.x-a.dx,y:hit.y-a.dy,error:hit.error,gap:hit.gap};
+  }).filter(Boolean);
+  const groups=probes.map(a=>probes.filter(b=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=3));
+  groups.sort((a,b)=>b.length-a.length || a.reduce((s,m)=>s+m.error,0)-b.reduce((s,m)=>s+m.error,0));
+  const best=groups[0]||[];
+  if(best.length<2 && (probes.length!==1 || best[0].error>=14 || best[0].gap<7 ||
+     Math.hypot(best[0].x-p.x,best[0].y-p.y)>10)) return null;
+  return {x:Math.round(best.reduce((s,m)=>s+m.x,0)/best.length),
+    y:Math.round(best.reduce((s,m)=>s+m.y,0)/best.length)};
 }
 
 // Smooth only the drawn label. The matcher still searches from the raw position.
@@ -177,31 +221,35 @@ video.addEventListener('click', event => {
   const b = video.getBoundingClientRect();
   const x = clamp(Math.round((event.clientX - b.left) * W / b.width), 6, W - 7);
   const y = clamp(Math.round((event.clientY - b.top) * H / b.height), 6, H - 7);
-  const sample = pixels(x, y);
+  const refs = anchors(x, y);
   resetVisionTarget();
   misses = 0;
-  if (Math.max(...sample) - Math.min(...sample) < 25) {
+  if (!refs.length) {
     target = null;
     hud.hidden = true;
-    info.textContent = 'Tap a badge, headlight edge, or other distinct detail.';
+    info.textContent = 'No tracking anchor. Tap a badge or light edge to pin the tag.';
+    if (vision && !vinBound) identifyTarget({x,y},null);
     return;
   }
-  target = { x, y, sample };
+  target = { x, y, anchors:refs };
   showTag(x, y, true);
   info.textContent = 'Tracking a visual detail. Pan slowly.';
-  if (!vinBound && vision) identifyTarget();
+  if (!vinBound && vision) identifyTarget({x,y},target);
+  else if (!vinBound) visionStatus.textContent = 'Tracking only: enable Live ID to identify a car.';
 });
 
 function track() {
   if (!target || !readFrame()) return;
-  const match = find(gray, target);
+  const match = locate(gray, target, misses>=2 ? 18 : 13);
   if (!match) {
     misses++;
-    if (misses >= 2) hud.hidden = true; // One dropped match should not flash.
-    if (misses >= 3) {
+    if (misses >= 4) hud.hidden = true; // Hide the stale label while looking nearby.
+    if (misses >= 8) {
       target = display = null;
-      resetVisionTarget(false);
-      info.textContent = 'Lost the car detail. Tap to select it again.';
+      // The anchor is gone; the already captured frame can still finish in Last scan.
+      vinBound = false;
+      blankIdentity();
+      info.textContent = 'Lost the tracking anchor. Tap a badge or light edge to pin again.';
     }
     return;
   }
@@ -235,7 +283,7 @@ button.addEventListener('click', async () => {
     await video.play();
     button.textContent = 'Stop Camera';
     capture.disabled = false;
-    info.textContent = 'Tap a detail on a parked car to start tracking.';
+    info.textContent = 'Frame one parked car and tap a badge or light edge.';
     timer = setInterval(track, 85);
   } catch {
     stop();
@@ -353,17 +401,21 @@ $('vin-form').addEventListener('submit', async event => {
 });
 // The tracker sets the position. The optional recognizer only sets label text.
 const visionStatus = $('vision-status');
-let vision = null, generation = 0, controller, retry, spent = 0;
+try { $('worker').value = localStorage.getItem('car-hud-worker') || ''; } catch {}
+let vision = null, generation = 0, controller, spent = 0;
 let vinArmed = false, vinBound = false;
 function cancelVisionRequest() {
   generation++;
-  clearTimeout(retry);
-  controller?.abort();
+  if (controller) {
+    controller.abort();
+    $('scan-result').textContent = 'Scan canceled';
+    $('scan-note').textContent = 'A new selection or camera setting replaced this scan.';
+  }
   controller = null;
 }
 function blankIdentity() {
-  $('tag-name').textContent = 'Unidentified vehicle';
-  $('tag-data').textContent = 'Tracking only';
+  $('tag-name').textContent = 'Vehicle not identified';
+  $('tag-data').textContent = vision ? 'Ready for ID' : 'Tracking only';
   showFacts([['', 'No identity attached.']]);
 }
 function resetVisionTarget(usePendingVin = true) {
@@ -383,6 +435,7 @@ $('enable-vision').addEventListener('click', () => {
     resetVisionTarget(false);
     target = null; hud.hidden = true;
     vision = {endpoint:url.origin+'/identify',code};
+    try { localStorage.setItem('car-hud-worker',url.origin); } catch {}
     $('access').value = '';
     visionStatus.textContent = 'Live ID on. Tap a car to allow a frame check.';
   } catch {
@@ -423,77 +476,108 @@ function hold(ms,signal) {
     else signal.addEventListener('abort',stopWait,{once:true});
   });
 }
-async function identifyTarget(attempt=0, epoch=generation) {
-  if (!vision || !target || vinBound || epoch!==generation) return;
-  const mode = vision;
+function showScan(result,note,image) {
+  $('last-scan').hidden = false;
+  $('scan-result').textContent = result;
+  $('scan-note').textContent = note || '';
+  if (image !== undefined) {
+    $('scan-preview').open = false;
+    $('scan-preview').hidden = !image;
+    if (image) $('scan-image').src = image;
+    else $('scan-image').removeAttribute('src');
+  }
+}
+$('clear-scan').addEventListener('click',()=>{
+  cancelVisionRequest();
+  if (target && !vinBound) blankIdentity();
+  $('last-scan').hidden = true;
+  $('scan-preview').hidden = true;
+  $('scan-image').removeAttribute('src');
+});
+async function identifyTarget(point, anchor, epoch=generation) {
+  if (!vision || vinBound || epoch!==generation) return;
+  const mode = vision, pinned = () => anchor && target===anchor && !vinBound;
   if (!mode.demo && spent>=12) {
     visionStatus.textContent = 'Test limit reached: 12 requests in this tab.';
+    showScan('Test limit reached','No frame sent. The tracker still works.',null);
+    if (pinned()) $('tag-data').textContent = 'Test limit reached';
     return;
   }
   const ctrl = controller = new AbortController();
-  visionStatus.textContent = mode.demo ? 'Simulating identification…' : 'Identifying a cropped camera frame…';
-  $('tag-data').textContent = 'Identifying…';
-  let deadline;
+  let stage = 'capture', deadline;
+  if (pinned()) $('tag-data').textContent = 'Identifying…';
   try {
-    // Let movement settle after the tap, but keep the live preview running.
-    await hold(350,ctrl.signal);
-    if (epoch!==generation || !target || misses) {
-      if (epoch===generation && target) {
-        $('tag-data').textContent = 'Retap for ID';
-        visionStatus.textContent = 'Target moved before the frame was ready. Hold still and tap again.';
-      }
-      return;
-    }
     let data;
     if (mode.demo) {
+      showScan('Simulating identification…','Nothing was sent.',null);
       await hold(550,ctrl.signal);
-      data = {outcome:'likely',make:'Demo',model:'Sedan',year_from:null,year_to:null,
-              clues:['Simulated result. No recognition was performed.']};
+      data = {outcome:'likely',make:'Demo',model:'Sedan',year_from:null,year_to:null};
     } else {
-      const image = cropForID(target);
-      if (!image || image.length>270000) throw Error('Unable to capture a small frame.');
+      const image = cropForID(point);
+      if (!image || image.length>270000) throw Error('Could not capture a small JPEG.');
+      stage = 'connection';
+      visionStatus.textContent = 'Contacting Worker…';
+      showScan('Contacting Worker…','One cropped frame from your tap.',image);
       deadline = setTimeout(()=>ctrl.abort(),19000);
       spent++;
       const res = await fetch(mode.endpoint,{method:'POST',credentials:'omit',signal:ctrl.signal,
         headers:{'Content-Type':'application/json','Authorization':'Bearer '+mode.code},
         body:JSON.stringify({image})});
+      stage = 'response';
       data = await res.json();
-      if (!res.ok) throw Error(data.error || 'Recognition unavailable.');
+      if (!res.ok) throw Error(data?.error || 'Worker returned HTTP '+res.status+'.');
+      if (!data || !['likely','uncertain','no_target'].includes(data.outcome))
+        throw Error('The Worker did not return a valid identification result.');
     }
-    if (epoch!==generation || !target || vinBound) return;
-    if (data.outcome==='likely' && data.make && data.model) {
-      const years = data.year_from && data.year_to ? (data.year_from===data.year_to ?
-        String(data.year_from) : data.year_from+'–'+data.year_to) : 'Year unverified';
-      $('tag-name').textContent = data.make+' '+data.model;
-      $('tag-data').textContent = mode.demo ? 'SIMULATED · NOT AN ID' : 'Likely · '+years;
-      showFacts([['Identity',mode.demo?'Simulated demo, not a real identification':'Visual estimate, not VIN-verified'],
-        ['Likely vehicle',data.make+' '+data.model],['Years',years],
-        ...(Array.isArray(data.clues)?data.clues.slice(0,3).map(x=>['Visible clue',x]):[]),
-        ['Exact specs and value','Not established from this frame']]);
-      visionStatus.textContent = mode.demo ? 'Simulation complete. No frame was sent.' : 'Visual estimate. Use VIN lookup to verify.';
+    if (epoch!==generation) return;
+    if (data.outcome==='likely' && isKnownName(data.make) && isKnownName(data.model)) {
+      const label = data.make.trim()+' '+data.model.trim();
+      const years = Number.isInteger(data.year_from) && Number.isInteger(data.year_to) ?
+        (data.year_from===data.year_to ? String(data.year_from) : data.year_from+'–'+data.year_to) : 'Year unverified';
+      const source = mode.demo ? 'Simulated only · no frame sent.' : 'Worker responded · visual guess, not VIN-verified.';
+      const clues = Array.isArray(data.clues) ? data.clues.filter(x=>typeof x==='string').slice(0,3) : [];
+      showScan(label,source+(mode.demo?'':' '+years+(clues.length?' · '+clues.join(' · '):'')));
+      if (pinned()) {
+        $('tag-name').textContent = label;
+        $('tag-data').textContent = mode.demo ? 'SIMULATED · NOT AN ID' : 'Likely · '+years;
+        showFacts([['Identity',source],['Likely vehicle',label],['Years',years],
+          ...clues.map(x=>['Visible clue',x]),['Exact specs and value','Not established from this frame']]);
+      }
+      visionStatus.textContent = source;
     } else {
-      $('tag-name').textContent = 'Uncertain';
-      $('tag-data').textContent = 'Better view needed';
-      visionStatus.textContent = data.next_view || 'Try a clearer front three-quarter or rear view.';
-      if (!attempt) retry=setTimeout(()=>identifyTarget(1,epoch),2300);
+      const hint=typeof data.next_view==='string' && data.next_view.trim() ?
+        data.next_view.slice(0,125) : 'Try a clearer front three-quarter or rear view.';
+      showScan('Couldn’t identify','Worker responded. '+hint);
+      if (pinned()) {
+        $('tag-name').textContent = 'Uncertain';
+        $('tag-data').textContent = 'Better view needed';
+      }
+      visionStatus.textContent = 'Worker responded, but could not identify the vehicle.';
     }
   } catch (err) {
     if (epoch===generation) {
-      $('tag-data').textContent = 'ID unavailable';
-      visionStatus.textContent = ctrl.signal.aborted ? 'Identification timed out. Tap to try again.' :
-        cleanMessage(err.message);
+      const label = ctrl.signal.aborted ? 'Connection timed out' : stage==='capture' ?
+        'Frame not captured' : stage==='response' ? 'Worker error' : 'Connection error';
+      const why = ctrl.signal.aborted ? 'No reply before the timeout.' : cleanMessage(err.message);
+      showScan(label,why,stage==='capture'?null:undefined);
+      if (pinned()) $('tag-data').textContent = label;
+      visionStatus.textContent = label+'. '+why;
     }
   } finally {
     clearTimeout(deadline);
     if (controller===ctrl) controller=null;
   }
 }
+const isKnownName = s => typeof s==='string' && !!s.trim() &&
+  !/^(undefined|unknown|unidentified|vehicle|car|null|none|n\/?a|not (known|sure|available|identified)|unknown vehicle|undefined vehicle)$/i.test(s.trim());
 const cleanMessage = s => s && s!=='Failed to fetch' ?
   String(s).slice(0,140) : 'Could not reach your recognizer. Check its URL and setup.';
 window.addEventListener('pagehide', () => {
   stop();
   pending?.abort();
   if (frameURL) URL.revokeObjectURL(frameURL);
+  $('scan-image').removeAttribute('src');
+  $('last-scan').hidden = true;
 });
 </script>
 </body>
