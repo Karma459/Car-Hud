@@ -1,720 +1,1604 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Car HUD</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1014">
+<meta name="referrer" content="no-referrer">
+<title>Car HUD · 0.10.0-lab.1</title>
 <style>
-  body { margin: 16px; font: 16px system-ui; background: #10151a; color: white; }
-  .preview { position: relative; max-width: 520px; margin: 12px 0; overflow: hidden; border-radius: 12px; }
-  video { display: block; width: 100%; aspect-ratio: 4 / 5;
-          object-fit: cover; background: #202830; }
-  /* LABEL LOOK: compact callout, pointer and anchor. */
-  .hud { position: absolute; inset: 0 auto auto 0; width: 0; height: 0;
-         pointer-events: none; transition: transform 80ms linear; }
-  .hud.snap { transition: none; }
-  .tag { position: absolute; width: max-content; max-width: 132px;
-         box-sizing: border-box; overflow-wrap: anywhere;
-         background: rgba(12,19,24,.88); color: #f5f7fa;
-         padding: 5px 8px; border: 1px solid rgba(255,213,74,.48);
-         border-radius: 5px; box-shadow: 0 2px 8px #0006; font-size: 11px; }
-  .tag strong { font-size: 12px; }
-  .leader, .anchor { position: absolute; left: 0; top: 0; background: #ffd54a; }
-  .leader { height: 1px; opacity: .78; transform-origin: 0 0; }
-  .anchor { width: 5px; height: 5px; border-radius: 50%; transform: translate(-50%,-50%); }
-  details, form, #saved-frame { max-width: 520px; }
-  .setup { margin: 12px 0; padding: 9px 12px; border: 1px solid #49606e; border-radius: 8px; }
-  .setup input { width: 100%; max-width: 32ch; text-transform: none; margin: 4px 0 8px; }
-  .setup p { font-size: 13px; }
-  input { box-sizing: border-box; width: min(100%, 20ch); padding: 10px;
-          font: inherit; text-transform: uppercase; }
-  a { color: #ffe086; }
-  #saved-frame { width: 100%; border-radius: 8px; }
-  #last-scan { box-sizing: border-box; max-width: 520px; padding: 10px; margin: 10px 0; border: 1px solid #49606e; border-radius: 8px; }
-  #last-scan p { margin: 6px 0; }
-  #scan-image { display:block; width:100%; max-width:240px; max-height:240px; object-fit:contain; border-radius:6px; }
-  #clear-scan { margin-top:8px; }
-
-  summary { cursor: pointer; padding: 5px 0; }
-  @media (prefers-reduced-motion: reduce) { .hud { transition: none; } }
-  .top,.actions { display:flex; align-items:center; gap:10px; max-width:520px; }
-  .top { justify-content:space-between; margin-bottom:10px; }
-  .top h1 { margin:0; font-size:22px; letter-spacing:.015em; }
-  .top small { color:#c3d0db; white-space:nowrap; }
-  .actions button { flex:1; }
-  .readout { box-sizing:border-box; max-width:520px; padding:8px 10px; background:#192631; border-radius:8px; }
-  .readout p { margin:2px 0; font-size:13px; overflow-wrap:anywhere; }
-  #quick-id { color:#f5d36f; font-weight:650; }
-  button { padding:12px; min-height:44px; border:1px solid #486171; border-radius:8px; background:#263846; color:white; }
-  button:disabled { opacity:.5; }
-  #camera { background:#eac55d; color:#111820; border-color:#eac55d; font-weight:700; }
-
+* {box-sizing: border-box}
+:root {
+  color-scheme: dark;
+  --ink: #f4f7fb;
+  --dim: #b2c3d2;
+  --line: #34434d;
+  --panel: #151e26;
+  --accent: #ffda64;
+  --mint: #89edc6;
+  font: 16px/1.38 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: var(--ink);
+  background: #0c1014;
+}
+[hidden] {display:none !important}
+body {margin:0}
+main {width: min(100%, 552px); margin:0 auto; padding: max(6px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom))}
+header,.actions,.result,.option,h1 {display:flex; gap:8px; align-items:center}
+header {margin-bottom:7px}
+h1 {font-size:20px; letter-spacing:-.6px; margin:0 auto 0 0}
+h1 svg {color:var(--accent)}
+#mode {color:var(--mint); font-size:12px; font-weight:600}
+button,input {border-radius:10px; border:1px solid var(--line); padding:10px; min-height:44px; font:inherit; color:inherit; background:#20303c}
+button {font-weight:600; font-size:14px; cursor:pointer; touch-action:manipulation}
+button:disabled {color:#7b8a96; background:#151c22; border-color:#273039; cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible {outline:2px solid var(--accent); outline-offset:2px}
+.primary {background:var(--accent); color:#1a1a14; border-color:var(--accent)}
+#setup,#compare {border:0; background:transparent; padding:4px; color:var(--accent); font-size:13px}
+#compare {margin:-6px 0; white-space:nowrap}
+#screen {
+  width: min(100%, max(230px, calc((100svh - 240px) * .8)));
+  aspect-ratio:4 / 5;
+  position:relative;
+  overflow:hidden;
+  margin:0 auto;
+  background:#141d26;
+  border-radius:15px;
+  isolation:isolate;
+}
+#preview {display:block; width:100%; height:100%; object-fit:cover; touch-action:manipulation}
+#intro {position:absolute; inset:0; display:grid; justify-items:center; align-content:center; gap:12px; text-align:center;
+ background:radial-gradient(ellipse at 50% 35%,#223541,#141d26 78%); pointer-events:none}
+#intro svg {color:var(--accent)}
+#intro strong {font-size:18px}
+#intro span {font-size:14px; color:var(--dim)}
+#hud {position:absolute; inset:0; pointer-events:none}
+#anchor,#leader,#tag,#release,#armed,#aim-reticle {position:absolute}
+#tag,#release,#armed {background:rgba(11,17,22,.94); border:1px solid #ffffff35; border-radius:9px}
+#release {right:8px; bottom:8px; font-size:13px}
+#armed {top:10px; left:50%; transform:translateX(-50%); padding:6px 9px; font-size:12px; white-space:nowrap; color:var(--accent); pointer-events:none}
+#aim-reticle {left:50%; top:56%; transform:translate(-50%,-50%); border:2px solid var(--accent); width:47px; height:35px;
+  border-radius:8px; pointer-events:none; box-shadow:0 0 0 1px #0007}
+#aim-reticle[data-state="steady"] {border-color:var(--mint); width:36px; height:27px}
+#anchor {background:var(--accent); width:7px; height:7px; border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 3px #0c101485}
+#leader {height:1.5px; background:var(--accent); transform-origin:left center; box-shadow:0 0 1px #0009}
+#tag {width:max-content; max-width:min(175px,64%); padding:7px 10px; box-shadow:0 3px 14px #0003; border-left:3px solid var(--accent); overflow-wrap:anywhere}
+#tag strong {display:block; font-size:14px; line-height:1.24; letter-spacing:-.2px}
+#tag span {display:block; font-size:12px; color:var(--dim); margin-top:2px}
+#tag #tag-worth {color:var(--mint); font-weight:600}
+#readout {margin:8px 0; padding:9px 12px; background:var(--panel); border-radius:12px; overflow-wrap:anywhere}
+#status {font-size:13px; margin:0 0 3px; color:var(--dim)}
+.result {justify-content:space-between; font-size:13px; min-height:24px}
+#quick-id {font-size:15px; color:var(--ink)}
+#quick-year {color:var(--dim); text-align:right}
+#quick-worth {color:var(--mint)}
+.actions {margin:8px 0}
+.actions button {padding:9px 5px; flex:1}
+#one-scan {width:100%; margin-bottom:8px}
+details {border-top:1px solid var(--line); padding:3px 2px; overflow-wrap:anywhere}
+details[open] {padding-bottom:12px}
+summary {min-height:44px; cursor:pointer; padding:11px 2px; font-size:15px; font-weight:600}
+summary {list-style:none}
+summary::-webkit-details-marker {display:none}
+summary::before {content:'›'; float:right; color:var(--dim); margin-right:7px; font-size:19px; line-height:1}
+details[open] > summary::before {transform:rotate(90deg)}
+#last-scan summary {color:var(--dim)}
+img {width:100%; max-height:320px; object-fit:contain; display:block; border-radius:10px}
+p,ul {font-size:14px; margin:6px 0 11px; color:var(--dim)}
+a {color:var(--accent)}
+label {display:block; min-width:0; font-size:14px; margin-top:6px}
+input {display:block; width:100%; margin:4px 0 10px; background:var(--panel); font-size:16px}
+input[type="checkbox"] {margin:0; min-height:auto; width:19px; height:19px; flex:none; accent-color:var(--accent)}
+.option {min-height:44px; margin-bottom:5px}
+.pair {display:grid; gap:9px; grid-template-columns:1fr 1fr}
+fieldset {border-radius:9px; border:1px solid var(--line); min-inline-size:0; margin:11px 0}
+legend {font-size:14px; color:var(--mint)}
+footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
+@media (max-width:360px) {main {padding-inline:8px} button {font-size:12px} h1 {font-size:18px} .actions {gap:5px}}
+@media (orientation:landscape) and (max-height:550px) {
+  main {width:min(100%,880px); padding-inline:max(16px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  #scene {display:grid; grid-template-columns: min(38%,calc((100svh - 72px)*.8)) 1fr; gap:4px 15px; align-items:center}
+  #screen {grid-row:1 / 4; width:100%}
+}
 </style>
+</head>
 <body>
-  <header class="top"><h1>Car HUD</h1><small>v0.9 · field test</small></header>
-  <div class="actions">
-  <button id="camera">Start Camera</button>
-  <button id="capture" type="button" disabled>Save Frame</button>
-  </div>
-  <div class="preview">
-    <video id="preview" autoplay muted playsinline></video>
-    <div class="hud" id="hud" hidden>
-      <span class="leader" id="leader" aria-hidden="true"></span>
-      <span class="anchor" aria-hidden="true"></span>
-      <!-- LABEL TEXT: short lines only; fuller details belong below the camera. -->
-      <div class="tag" id="tag">
-        <strong id="tag-name">Vehicle not identified</strong><br>
-        <span id="tag-data">Tap a detail to track</span>
+<main>
+  <header>
+    <h1><svg width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8V3h5M17 3h5v5M2 16v5h5M17 21h5v-5M5 15h14l-2-5H7zM7 15v2m10-2v2"/></svg>Car HUD</h1>
+    <span id="mode">Local only</span>
+    <button id="setup" type="button">ID setup</button>
+  </header>
+  <div id="scene">
+    <div id="screen">
+      <video id="preview" autoplay muted playsinline aria-label="Camera. Tap a parked vehicle to select it."></video>
+      <div id="intro">
+        <svg width="76" height="64" viewBox="0 0 76 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><path d="M2 16V3h13M61 3h13v13M2 48v13h13M61 61h13V48M12 45h52l-1-11-5-3-6-11H24l-6 11-5 3zM18 31h40M19 36l8 2m30-2-8 2M17 45v4h7v-4m28 0v4h7v-4"/></svg>
+        <strong>Frame one parked car</strong>
+        <span>Tap the body to lock on.<br>Keep people and plates out of view.</span>
       </div>
+      <div id="aim-reticle" hidden aria-hidden="true"><span></span></div>
+      <div id="hud" hidden aria-hidden="true">
+        <div id="anchor"></div><div id="leader"></div>
+        <div id="tag">
+          <strong id="tag-name"></strong>
+          <span id="tag-data"></span>
+          <span id="tag-worth" hidden></span>
+        </div>
+      </div>
+      <button id="release" hidden type="button">Release</button>
+      <span id="armed" hidden>Hold still for one scan</span>
     </div>
+    <section id="readout" aria-label="Current target">
+      <p id="status" role="status">Start the camera to track a car locally.</p>
+      <div class="result"><strong id="quick-id">No active tag</strong><span id="quick-year">Year unconfirmed</span></div>
+      <div class="result"><span id="quick-worth">No asking range yet</span><button id="compare" type="button">Compare ads</button></div>
+    </section>
+    <div class="actions">
+      <button id="camera" type="button" class="primary">Start Camera</button>
+      <button id="second" type="button" disabled>Second view</button>
+      <button id="capture" type="button" disabled>Save frame</button>
+    </div>
+    <button id="one-scan" type="button" hidden>Arm one hands-free scan</button>
   </div>
-  <div class="readout">
-    <p id="status" role="status">Start the camera, then tap a parked car.</p>
-    <p id="quick-id" aria-live="polite">Live ID off</p>
-  </div>
-  <section id="last-scan" hidden aria-labelledby="scan-title">
-    <strong id="scan-title">Last scan · not a live tag</strong>
-    <p id="scan-result" role="status"></p>
+  <details id="last-scan" hidden>
+    <summary>Last scan · history</summary>
+    <p>This record belongs to a previous capture. It does not follow the camera.</p>
+    <strong id="scan-result"></strong>
     <p id="scan-note"></p>
-    <details id="scan-preview" hidden>
-      <summary>View the frame used for this scan</summary>
-      <img id="scan-image" alt="Exact cropped camera frame used for the last scan">
-      <p><small>This preview is shown on your phone and clears when you reload.</small></p>
+    <details id="scan-preview" hidden><summary>View the sent crop</summary>
+      <img id="scan-image" alt="Cropped frame used in this request">
+      <p>This in-memory preview clears when you leave or clear history.</p>
     </details>
-    <button id="clear-scan" type="button">Clear last scan</button>
-  </section>
-  <details class="setup" id="live-setup">
-    <summary>Live identification setup</summary>
-    <p>When enabled, tapping a car sends a cropped JPEG to your Worker and Cloudflare Workers AI, one frame per tap. Keep people and plates out of frame. No video or audio is sent.</p>
-    <label for="worker">Worker URL</label><br>
-    <input id="worker" type="url" placeholder="https://…workers.dev" spellcheck="false" autocomplete="off"><br>
-    <label for="access">HUD access code (not your Cloudflare password)</label><br>
-    <input id="access" type="password" autocomplete="off" maxlength="256"><br>
-    <button id="enable-vision" type="button">Enable Live ID</button>
-    <button id="demo-vision" type="button">Try Simulated ID</button>
-    <button id="disable-vision" type="button">Turn ID Off</button>
-    <p id="vision-status" role="status">Live ID is off. The tracker still works.</p>
+    <button id="clear-scan" type="button">Clear history</button>
   </details>
-  <details class="setup"><summary>Verify with a VIN (optional)</summary>
-  <form id="vin-form">
-    <label for="vin">VIN lookup (optional)</label><br>
-    <input id="vin" type="text" autocomplete="off" autocapitalize="characters"
-           spellcheck="false" maxlength="30" placeholder="17-character VIN">
-    <button id="decode" type="submit">Decode VIN</button>
-    <p id="lookup-status" role="status">Only a VIN you submit is sent to NHTSA.</p>
-  </form>
+  <details id="live-setup">
+    <summary>Live ID and hands-free</summary>
+    <p>Tracking is local. Enabling Live ID sends one cropped photo per scan to your existing Cloudflare Worker and Workers AI. No video or audio. Use only while parked. Keep people and readable plates out of view. Automatic redaction is unavailable.</p>
+    <label for="worker">Worker URL</label>
+    <input id="worker" type="url" placeholder="https://…workers.dev" autocapitalize="none" spellcheck="false" autocomplete="off">
+    <label for="access">HUD access code</label>
+    <input id="access" type="password" maxlength="256" autocomplete="off">
+    <p>Only the Worker address is remembered. Use the access code for this HUD.</p>
+    <label class="option"><input id="shape-test" type="checkbox" autocomplete="off"> Shape-only test</label>
+    <p>Requires a reported body feature. A model can still misidentify a vehicle.</p>
+    <label class="option"><input id="hands-free" type="checkbox" autocomplete="off"> Allow hands-free arming</label>
+    <p>Press Arm for one stable target. It disarms after one attempt or 15 seconds. Limit of 6 hands-free and 12 total image requests per page session.</p>
+    <div class="actions"><button id="enable-vision" type="button" class="primary">Enable Live ID</button><button id="disable-vision" type="button">Turn off ID</button></div>
+    <button id="demo-vision" type="button">Try simulated ID</button>
+    <p id="vision-status" role="status">Live ID is off. No camera uploads.</p>
   </details>
-  <details id="details">
-    <summary>Vehicle details</summary>
-    <ul id="facts"><li>No vehicle identified yet.</li></ul>
-    <p><a href="https://www.nhtsa.gov/recalls" target="_blank" rel="noopener">Check recalls by VIN at NHTSA</a></p>
+  <details id="worth-panel">
+    <summary>Rough worth · asking prices</summary>
+    <p>Check the vehicle and year first. Use comparable ads around one ZIP. Asking prices can differ from sale or trade-in values.</p>
+    <form id="worth-form">
+      <div class="pair">
+        <label>Make<input id="worth-make" maxlength="40" autocomplete="off" required></label>
+        <label>Model family<input id="worth-model" maxlength="60" autocomplete="off" required></label>
+        <label>First year<input id="worth-from" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" required></label>
+        <label>Last year<input id="worth-to" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" required></label>
+      </div>
+      <label>US ZIP<input id="worth-zip" maxlength="5" inputmode="numeric" pattern="[0-9]{5}" required></label>
+      <p>For a known year, enter the same year twice. An entered year is kept separate from a camera guess.</p>
+      <label class="option"><input id="worth-confirm" type="checkbox" required> I checked the vehicle, year and location.</label>
+      <button id="worth-auto" type="button">Check dealer asking prices</button>
+      <p>Optional. Only the make, model, years and ZIP go to your Worker for a MarketCheck search. This stays off unless the Worker is configured. No automatic searches.</p>
+      <details id="manual-prices">
+        <summary>Use three ads offline</summary>
+        <p>Choose three different listings of the same family, year and similar trim, mileage and condition. Enter the day you checked each price.</p>
+        <div id="ads"></div>
+        <label class="option"><input id="ads-confirm" type="checkbox" required> These are three distinct comparable vehicles.</label>
+        <button type="submit" class="primary">Calculate asking range</button>
+      </details>
+      <p id="worth-status" role="status"></p>
+      <ul id="worth-links"></ul>
+      <button id="worth-clear" type="button">Clear prices</button>
+    </form>
+  </details>
+  <details id="vin-panel">
+    <summary>Verify a VIN · optional</summary>
+    <form id="vin-form">
+      <label for="vin">17-character VIN</label>
+      <input id="vin" maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <p>Only the VIN you submit goes to NHTSA. Confirm it belongs to the parked car before applying the result.</p>
+      <div class="actions"><button id="decode" type="submit">Decode VIN</button><button id="vin-clear" type="button">Clear VIN</button></div>
+      <p id="lookup-status" role="status"></p>
+      <ul id="facts"></ul>
+      <button id="vin-use" type="button" hidden>Use on the next tap</button>
+    </form>
   </details>
   <details id="snapshot" hidden>
-    <summary>Saved frame · stays on this device</summary>
-    <p><a id="frame-link" download="car-hud-frame.jpg">Download JPEG</a></p>
-    <img id="saved-frame" alt="Camera frame you saved">
+    <summary>Saved frame · local only</summary>
+    <a id="frame-link" download="car-hud-frame.jpg">Download JPEG</a>
+    <img id="saved-frame" alt="Saved camera view">
+    <button id="frame-clear" type="button">Discard frame</button>
   </details>
-  <p><small>HUD v0.9 · vehicle lock + live ID</small></p>
+  <footer>HUD v0.10.0-lab.1 · Private lab</footer>
+</main>
 <script>
-const $ = id => document.getElementById(id);
-const button = $('camera'), video = $('preview'), tag = $('tag'), info = $('status');
-const hud = $('hud'), leader = $('leader'), capture = $('capture');
-const W = 160, H = 200;
-const sampleFrame = document.createElement('canvas');
-sampleFrame.width = W;
-sampleFrame.height = H;
-const ctx = sampleFrame.getContext('2d', { willReadFrequently: true });
-const gray = new Uint8Array(W * H);
-let stream, target, timer, display, side, misses = 0;
-const DEAD_ZONE = 1.6; // Ignore tiny shifts in the small tracking image.
-const clamp = (n, low, high) => Math.max(low, Math.min(n, high));
+(() => {
+  // src/app/geometry.mjs
+  var W = 160;
+  var H = 200;
+  var RETICLE = Object.freeze({ x: W * 0.5, y: H * 0.56 });
+  var clamp = (v, min, max) => Math.max(min, Math.min(v, max));
+  var area = (b) => b.w * b.h;
+  var center = (b) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+  var contains = (box, pt) => pt.x >= box.x && pt.x <= box.x + box.w && pt.y >= box.y && pt.y <= box.y + box.h;
+  function viewport(width, height) {
+    if (!(width > 0 && height > 0)) throw Error("No frame available");
+    const w = Math.min(width, height * W / H), h = w * H / W;
+    return { x: (width - w) / 2, y: (height - h) / 2, w, h };
+  }
+  function toPreview(point, bounds) {
+    return {
+      x: clamp((point.clientX - bounds.left) * W / bounds.width, 0, W),
+      y: clamp((point.clientY - bounds.top) * H / bounds.height, 0, H)
+    };
+  }
+  function detectionBoxes(items, width, height, threshold) {
+    const boxes = [];
+    for (const item of items) {
+      if (!["car", "bus", "truck", "person"].includes(item?.class) || !Array.isArray(item.bbox) || item.bbox.length !== 4 || !item.bbox.every(Number.isFinite) || !Number.isFinite(item.score) || item.score < threshold || item.score > 1) continue;
+      const [x, y, w, h] = item.bbox;
+      const left = clamp(x * W / width, 0, W), top = clamp(y * H / height, 0, H);
+      const right = clamp((x + w) * W / width, 0, W), bottom = clamp((y + h) * H / height, 0, H);
+      const box = {
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
+        kind: item.class === "person" ? "person" : "vehicle",
+        score: item.score
+      };
+      if (box.w > 0 && box.h > 0) boxes.push(box);
+    }
+    return boxes;
+  }
+  function intersection(a, b) {
+    return Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+  }
+  function overlap(a, b) {
+    const shared = intersection(a, b);
+    return shared / (area(a) + area(b) - shared);
+  }
+  function scanRect(box, boxes = []) {
+    let l = Math.max(0, box.x - box.w * 0.11), r = Math.min(W, box.x + box.w * 1.11);
+    let t = Math.max(0, box.y - box.h * 0.14), b = Math.min(H, box.y + box.h * 1.14);
+    for (const other of boxes) {
+      if (other === box || !intersection({ x: l, y: t, w: r - l, h: b - t }, other)) continue;
+      if (other.x + other.w <= box.x) l = Math.max(l, other.x + other.w);
+      if (other.x >= box.x + box.w) r = Math.min(r, other.x);
+      if (other.y + other.h <= box.y) t = Math.max(t, other.y + other.h);
+      if (other.y >= box.y + box.h) b = Math.min(b, other.y);
+    }
+    return { x: l, y: t, w: r - l, h: b - t };
+  }
+  function inspectBox(boxes, box, auto = false) {
+    if (!box || box.kind === "person") return { reason: "empty" };
+    if (box.w < (auto ? 32 : 21) || box.h < (auto ? 26 : 16) || box.score < (auto ? 0.52 : 0.38))
+      return { reason: "small" };
+    const rect = scanRect(box, boxes);
+    for (const n of boxes) {
+      if (n === box) continue;
+      const visible = intersection(rect, n);
+      if (n.kind === "person" && visible > 0) return { reason: "person" };
+      if (visible > 0.12 * Math.min(area(n), area(box))) return { reason: "ambiguous" };
+    }
+    return { box, rect };
+  }
+  function selectAt(boxes, point, auto = false) {
+    const hits = boxes.filter((b) => b.kind !== "person" && contains(b, point));
+    if (hits.length > 1) return { reason: "ambiguous" };
+    return inspectBox(boxes, hits[0], auto);
+  }
+  function samePosition(previous, next, strict = false) {
+    const a = center(previous), b = center(next), ratio = area(next) / area(previous);
+    const delta = Math.max(Math.abs(a.x - b.x) / previous.w, Math.abs(a.y - b.y) / previous.h);
+    return strict ? delta <= 0.1 && ratio >= 0.79 && ratio <= 1.26 && overlap(previous, next) >= 0.69 : delta <= 0.24 && ratio >= 0.64 && ratio <= 1.54 && overlap(previous, next) >= 0.48;
+  }
+  function followBox(previous, boxes) {
+    const matches = boxes.filter((b) => b.kind !== "person" && samePosition(previous, b));
+    if (matches.length !== 1) return { reason: matches.length ? "ambiguous" : "empty" };
+    return inspectBox(boxes, matches[0]);
+  }
 
-function readFrame() {
-  if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return false;
-  // Match the preview's centered "cover" crop.
-  const s = Math.max(W / video.videoWidth, H / video.videoHeight);
-  const w = video.videoWidth * s, h = video.videoHeight * s;
-  ctx.drawImage(video, (W - w) / 2, (H - h) / 2, w, h);
-  const rgba = ctx.getImageData(0, 0, W, H).data;
-  for (let i = 0; i < gray.length; i++)
-    gray[i] = (rgba[i * 4] + 2 * rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 4;
-  return true;
-}
+  // src/shared/identity.mjs
+  var MAX_IMAGE = 27e4;
+  var VALID_ZIP = /^\d{5}$/;
+  var ID_LIMIT = 12;
+  var AUTO_LIMIT = 6;
+  var unknown = /^(?:(?:unknown|undefined|unidentified|uncertain|unreadable|generic|other|no match)(?:\s+.*)?|null|none|n\/?a|not .+|car|truck|vehicle|sedan|suv|pickup|van|bus|coupe|hatchback|[?]+)[.!]?$/i;
+  var privateInfo = /\b(?:person|name|owner|driver|phone|plate|licen[cs]e|vin|registration|address|email|password|access code|serial|contact)\b|\b[A-HJ-NPR-Z0-9]{17}\b|\d{6,}/i;
+  function vehicleName(input, limit = 60) {
+    if (typeof input !== "string" || /[\u0000-\u001f\u007f]/.test(input)) return null;
+    const v = input.trim().replace(/\s+/g, " ").replace(/\?+$/, "").trim();
+    if (!v || v.length > limit || unknown.test(v) || privateInfo.test(v)) return null;
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} .&'()+/-]*$/u.test(v)) return null;
+    if (/\b(?:18[89]\d|19\d{2}|20[0-3]\d)\b|\b(?:maybe|possibly|unknown|probably|either|or)\b/i.test(v)) return null;
+    return v;
+  }
+  function identity(raw) {
+    const make = vehicleName(raw?.make, 40), model = vehicleName(raw?.model);
+    if (!make || !model || !new RegExp("\\p{L}", "u").test(make) || make.toLowerCase() === model.toLowerCase()) return null;
+    return { make, model };
+  }
+  function key(v) {
+    return typeof v === "string" ? v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") : "";
+  }
+  function sameFamily(a, b) {
+    return !!a && !!b && key(a.make) === key(b.make) && key(a.model) === key(b.model);
+  }
+  function yearSpan(raw, { visual = false, first = 1886, currentYear = (/* @__PURE__ */ new Date()).getUTCFullYear() } = {}) {
+    const lo = raw?.year_from, hi = raw?.year_to;
+    if (!Number.isInteger(lo) || !Number.isInteger(hi) || lo < first || hi > currentYear + 1 || hi < lo || hi - lo > 8 || visual && hi - lo < 2) return null;
+    return { year_from: lo, year_to: hi };
+  }
+  function yearText(span) {
+    if (!span) return "Unconfirmed";
+    return span.year_from === span.year_to ? String(span.year_from) : span.year_from + "–" + span.year_to;
+  }
+  function compareViews(previous, observation) {
+    const car = identity(observation);
+    if (!car || observation?.outcome !== "likely") return null;
+    const proposal = yearSpan(observation, { visual: true });
+    const first = { ...car, proposal, years: null, source: "camera", views: 1 };
+    if (!previous) return first;
+    if (!sameFamily(previous, car)) return null;
+    const confirmed = previous.proposal && proposal && previous.proposal.year_from === proposal.year_from && previous.proposal.year_to === proposal.year_to;
+    return { ...first, views: 2, years: confirmed ? proposal : null };
+  }
+  function candidateText(car) {
+    if (!car) return "";
+    return car.make + " " + car.model + (car.source === "camera" ? "?" : "");
+  }
 
-function pixels(x, y) {
-  const a = [];
-  for (let j = -6; j <= 6; j += 2)
-    for (let i = -6; i <= 6; i += 2)
-      a.push(gray[(y + j) * W + x + i]);
-  return a;
-}
-function find(frame, p, radius = 13) {
-  let best = { error: Infinity }, other = Infinity;
-  const scores = [];
-  for (let y = Math.max(6, p.y - radius); y <= Math.min(H - 7, p.y + radius); y++) {
-    for (let x = Math.max(6, p.x - radius); x <= Math.min(W - 7, p.x + radius); x++) {
-      let sum = 0, k = 0;
-      for (let j = -6; j <= 6; j += 2)
-        for (let i = -6; i <= 6; i += 2)
-          sum += Math.abs(frame[(y + j) * W + x + i] - p.sample[k++]);
-      const hit = { x, y, error: sum / k };
-      scores.push(hit);
-      if (hit.error < best.error) best = hit;
+  // src/app/frames.mjs
+  function canvas(w, h) {
+    const el2 = document.createElement("canvas");
+    el2.width = w;
+    el2.height = h;
+    return el2;
+  }
+  var ready = (video) => video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+  function drawCover(destination, video) {
+    const { x, y, w, h } = viewport(video.videoWidth, video.videoHeight);
+    destination.getContext("2d").drawImage(video, x, y, w, h, 0, 0, destination.width, destination.height);
+  }
+  function freeze(video, full = true) {
+    if (!ready(video)) return null;
+    const { w, h } = viewport(video.videoWidth, video.videoHeight);
+    const scale = Math.min(1, (full ? 1440 : 320) / Math.max(w, h));
+    const source = canvas(Math.round(w * scale), Math.round(h * scale));
+    drawCover(source, video);
+    return source;
+  }
+  function forDetector(source, full) {
+    if (!full) return source;
+    const frame = canvas(320, 400);
+    frame.getContext("2d").drawImage(source, 0, 0, 320, 400);
+    return frame;
+  }
+  function makeSampler() {
+    const sample = canvas(W, H);
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
+    return (source) => {
+      if (source.tagName === "VIDEO") {
+        if (!ready(source)) return null;
+        drawCover(sample, source);
+      } else ctx.drawImage(source, 0, 0, W, H);
+      return ctx.getImageData(0, 0, W, H).data;
+    };
+  }
+  function encodeCrop(source, rect) {
+    const sx = source.width / W, sy = source.height / H;
+    const w = rect.w * sx, h = rect.h * sy;
+    for (const size of [960, 720, 540]) {
+      const scale = Math.min(1, size / Math.max(w, h));
+      const out = canvas(Math.max(1, Math.floor(w * scale)), Math.max(1, Math.floor(h * scale)));
+      out.getContext("2d").drawImage(source, rect.x * sx, rect.y * sy, w, h, 0, 0, out.width, out.height);
+      for (const q of [0.8, 0.66, 0.54]) {
+        const image = out.toDataURL("image/jpeg", q);
+        if (image.startsWith("data:image/jpeg;base64,") && image.length <= MAX_IMAGE) return image;
+      }
+    }
+    return null;
+  }
+
+  // src/app/detector.mjs
+  var loading;
+  var queue = Promise.resolve();
+  function script(url, integrity) {
+    return new Promise((resolve, reject) => {
+      const el2 = document.createElement("script");
+      el2.src = url;
+      el2.integrity = "sha384-" + integrity;
+      el2.crossOrigin = "anonymous";
+      const fail = () => {
+        clearTimeout(timer);
+        el2.remove();
+        reject(Error("Detector script unavailable"));
+      };
+      const timer = setTimeout(fail, 18e3);
+      el2.onload = () => {
+        clearTimeout(timer);
+        resolve();
+      };
+      el2.onerror = fail;
+      document.head.append(el2);
+    });
+  }
+  async function deadline(task, ms) {
+    let timer;
+    try {
+      return await Promise.race([task, new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error("Detector timed out")), ms);
+      })]);
+    } finally {
+      clearTimeout(timer);
     }
   }
-  for (const hit of scores)
-    if (Math.max(Math.abs(hit.x - best.x), Math.abs(hit.y - best.y)) > 5)
-      other = Math.min(other, hit.error);
-  return best.error < 26 && other - best.error > 4 ? {...best, gap:other-best.error} : null;
-}
-
-// Keep up to three fixed reference patches around the tap. Agreement prevents
-// a single reflection, edge, or passing feature from taking over the tag.
-function anchors(x,y) {
-  const offsets=[[0,0],[-12,0],[12,0],[0,-12],[0,12],[-11,-11],[11,-11],[-11,11],[11,11]];
-  const candidates=[];
-  for (const [dx,dy] of offsets) {
-    const px=x+dx, py=y+dy;
-    if(px<6 || py<6 || px>W-7 || py>H-7) continue;
-    const sample=pixels(px,py), avg=sample.reduce((a,b)=>a+b,0)/sample.length;
-    const texture=sample.reduce((a,b)=>a+(b-avg)**2,0)/sample.length;
-    if(texture>=65) candidates.push({dx,dy,sample,texture});
+  var WASM = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/";
+  async function chooseBackend(tf) {
+    await tf.ready?.();
+    if (tf.getBackend?.() !== "cpu" || !window.WebAssembly) return;
+    if (!tf.wasm) await script(
+      WASM + "tf-backend-wasm.min.js",
+      "8zJmraBl5B7v26aoZux6x4HhlWKyW2wD1RVC4LUkQxHS99ATPEvmsTL6D44t0Acv"
+    );
+    tf.wasm.setWasmPaths(WASM);
+    tf.wasm.setThreadsCount(1);
+    if (!await deadline(tf.setBackend("wasm"), 18e3)) throw Error("Local inference backend unavailable");
   }
-  return candidates.sort((a,b)=>b.texture-a.texture).slice(0,3);
-}
-function locate(frame,p,radius) {
-  const probes=p.anchors.map(a=>{
-    const hit=find(frame,{x:p.x+a.dx,y:p.y+a.dy,sample:a.sample},radius);
-    return hit && {x:hit.x-a.dx,y:hit.y-a.dy,error:hit.error,gap:hit.gap};
-  }).filter(Boolean);
-  const groups=probes.map(a=>probes.filter(b=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y))<=3));
-  groups.sort((a,b)=>b.length-a.length || a.reduce((s,m)=>s+m.error,0)-b.reduce((s,m)=>s+m.error,0));
-  const best=groups[0]||[];
-  if(best.length<2 && (probes.length!==1 || best[0].error>=14 || best[0].gap<7 ||
-     Math.hypot(best[0].x-p.x,best[0].y-p.y)>10)) return null;
-  return {x:Math.round(best.reduce((s,m)=>s+m.x,0)/best.length),
-    y:Math.round(best.reduce((s,m)=>s+m.y,0)/best.length)};
-}
-
-// Smooth only the drawn label. The matcher still searches from the raw position.
-function smooth(previous, x, y) {
-  if (!previous) return { x, y };
-  const dx = x - previous.x, dy = y - previous.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance <= DEAD_ZONE) return previous;
-  const gain = distance > 6 ? 0.7 : 0.4;
-  return { x: previous.x + dx * gain, y: previous.y + dy * gain };
-}
-// Put the tag on the side with space. Keep the same side until it runs out.
-function beside(x, y, width, height, boxWidth, boxHeight, previous) {
-  const margin = 5, preferredGap = 24;
-  const leftRoom = x - margin, rightRoom = width - x - margin;
-  const best = rightRoom >= leftRoom ? 1 : -1;
-  const available = s => s === 1 ? rightRoom : leftRoom;
-  const chosen = previous && available(previous) >= boxWidth + 12 ? previous : best;
-  const gap = clamp(available(chosen) - boxWidth, 8, preferredGap);
-  const left = chosen === 1 ? x + gap : x - gap - boxWidth;
-  const top = clamp(y - boxHeight / 2, margin, height - boxHeight - margin);
-  return { side: chosen, left, top, dx: chosen * gap,
-           dy: clamp(y, top + 4, top + boxHeight - 4) - y };
-}
-function showTag(x, y, reset = false) {
-  const snap = reset || hud.hidden;
-  if (reset) side = null;
-  display = smooth(snap ? null : display, x, y);
-  hud.classList.toggle('snap', snap);
-  hud.hidden = false;
-  const w = video.clientWidth, h = video.clientHeight;
-  tag.style.maxWidth = Math.min(132, w * 0.4) + 'px';
-  const ax = display.x * w / W, ay = display.y * h / H;
-  const p = beside(ax, ay, w, h, tag.offsetWidth, tag.offsetHeight, side);
-  side = p.side;
-  hud.style.transform = 'translate3d(' + ax + 'px,' + ay + 'px,0)';
-  tag.style.left = (p.left - ax) + 'px';
-  tag.style.top = (p.top - ay) + 'px';
-  leader.style.width = Math.hypot(p.dx, p.dy) + 'px';
-  leader.style.transform = 'rotate(' + Math.atan2(p.dy, p.dx) + 'rad)';
-}
-video.addEventListener('click', event => {
-  if (!stream || !readFrame()) return;
-  const b = video.getBoundingClientRect();
-  const x = clamp(Math.round((event.clientX - b.left) * W / b.width), 6, W - 7);
-  const y = clamp(Math.round((event.clientY - b.top) * H / b.height), 6, H - 7);
-  const box = chooseBox(freshBoxes(),{x,y});
-  const refs = anchors(x,y);
-  resetVisionTarget();
-  misses=0;
-  target = box ? {kind:'vehicle', box, lostAt:0} :
-    refs.length ? {kind:'patch', x,y,anchors:refs, created:performance.now()} : null;
-  hud.hidden = !target;
-  if (box) drawVehicle(box,true);
-  else if (target) showTag(x,y,true);
-  info.textContent = box ? 'Vehicle locked' :
-    target ? 'Detail lock · whole-car detection not available here' : 'No tracking lock · scan still works';
-  if (!vinBound && vision) identifyTarget({x,y,box},target);
-  else if (!vinBound) $('quick-id').textContent = 'Live ID off · tracking only';
-});
-
-function dropLock() {
-  hud.hidden=true;
-  target=display=null;
-  vinBound=false;
-  blankIdentity();
-  info.textContent='Tracking lost · tap the car again';
-}
-function track() {
-  if (!target) return;
-  if (target.kind==='vehicle') {
-    if (performance.now()-boxTime>950 || (target.lostAt && performance.now()-target.lostAt>550))
-      dropLock();
-    return; // Vehicle boxes are updated independently, when the next model result arrives.
+  async function warmDetector(model) {
+    for (const [w, h] of [[320, 400], [256, 320]]) {
+      const blank = document.createElement("canvas");
+      blank.width = w;
+      blank.height = h;
+      await deadline(model.detect(blank, 20, 0.32), 9e3);
+    }
+    return model;
   }
-  if (!readFrame()) return;
-  const candidate=chooseBox(freshBoxes(),target);
-  if (candidate && boxTime>=target.created) {
-    target.kind='vehicle'; target.box=candidate; target.lostAt=0;
-    info.textContent='Vehicle locked'; drawVehicle(candidate); return;
+  function loadDetector() {
+    if (!loading) loading = (async () => {
+      if (!window.tf) await script(
+        "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js",
+        "vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre"
+      );
+      await chooseBackend(window.tf);
+      if (!window.cocoSsd) await script(
+        "https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js",
+        "7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl"
+      );
+      const model = await deadline(window.cocoSsd.load({ base: "lite_mobilenet_v2" }), 45e3);
+      try {
+        return await warmDetector(model);
+      } catch (error) {
+        model.dispose?.();
+        throw error;
+      }
+    })().catch((err) => {
+      loading = null;
+      throw err;
+    });
+    return loading;
   }
-  const match=locate(gray,target,misses>=2?15:11);
-  if (!match) {
-    if (++misses>=3) hud.hidden=true;
-    if (misses>=6) dropLock();
-    return;
+  async function detect(model, source, full, valid) {
+    let expired = false;
+    const task = queue.then(async () => {
+      if (expired || !valid()) return null;
+      const canvas2 = forDetector(source, full);
+      const detections = await model.detect(canvas2, 20, 0.32);
+      return valid() && !expired ? detectionBoxes(detections, canvas2.width, canvas2.height, 0.32) : null;
+    });
+    queue = task.catch(() => null);
+    try {
+      return await deadline(task, full ? 1200 : 1050);
+    } finally {
+      expired = true;
+    }
   }
-  misses=0;
-  target.x=match.x; target.y=match.y;
-  showTag(match.x,match.y);
-}
 
-// Whole-vehicle detector: images stay on the phone. Only model assets download.
-const detectorFrame=document.createElement('canvas');
-detectorFrame.width=256;detectorFrame.height=320;
-const detectorCtx=detectorFrame.getContext('2d');
-let detectorPromise, detectorTimer, detectorSession=0, boxes=[], boxTime=-Infinity;
-function loadScript(url, integrity) {
-  return new Promise((resolve,reject)=>{
-    const s=document.createElement('script');
-    s.src=url; s.integrity='sha384-'+integrity; s.crossOrigin='anonymous';
-    const timeout=setTimeout(()=>{s.remove();reject(Error('Detector download timed out.'));},18000);
-    s.onload=()=>{clearTimeout(timeout);resolve();};
-    s.onerror=()=>{clearTimeout(timeout);s.remove();reject(Error('Detector script could not load.'));};
-    document.head.append(s);
-  });
-}
-function getDetector() {
-  if (!detectorPromise) detectorPromise=(async()=>{
-    if (!window.tf) await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js',
-      'vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre');
-    if (!window.cocoSsd) await loadScript('https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js',
-      '7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl');
-    return window.cocoSsd.load({base:'lite_mobilenet_v2'});
-  })().catch(err=>{detectorPromise=null;throw err;});
-  return detectorPromise;
-}
-const freshBoxes=()=>performance.now()-boxTime<650?boxes:[];
-function chooseBox(list,point) {
-  // Never assign a neighboring car simply because it is the nearest.
-  return list.filter(b=>point.x>=b.x && point.x<=b.x+b.w &&
-    point.y>=b.y && point.y<=b.y+b.h)
-    .sort((a,b)=>b.score-a.score || a.w*a.h-b.w*b.h)[0]||null;
-}
-function overlap(a,b) {
-  const w=Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x));
-  const h=Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));
-  return w*h/(a.w*a.h+b.w*b.h-w*h);
-}
-function sameBox(prev,list) {
-  const ranked=list.map(b=>[overlap(prev,b),b]).filter(([n])=>n>=0.28)
-    .sort((a,b)=>b[0]-a[0]);
-  return ranked.length && !(ranked[1] && ranked[0][0]-ranked[1][0]<0.12)?ranked[0][1]:null;
-}
-function drawVehicle(b,reset) {
-  showTag(clamp(b.x+b.w*0.68,5,W-5),clamp(b.y+b.h*0.28,5,H-5),reset);
-}
-async function startDetector() {
-  const token=++detectorSession;
-  const active=()=>!!stream&&token===detectorSession;
-  boxes=[];boxTime=-Infinity;
-  try {
-    const model=await getDetector();
-    if (!active()) return;
-    if (!target) info.textContent='Vehicle detection ready · tap inside the car';
-    const update=async()=>{
-      if (!active()) return;
-      if (video.readyState>=2 && video.videoWidth && video.videoHeight) {
-        const w=detectorFrame.width,h=detectorFrame.height;
-        const s=Math.max(w/video.videoWidth,h/video.videoHeight);
-        detectorCtx.drawImage(video,(w-video.videoWidth*s)/2,(h-video.videoHeight*s)/2,
-          video.videoWidth*s,video.videoHeight*s);
-        const items=await model.detect(detectorFrame,12,0.40);
+  // src/shared/price.mjs
+  var MILES = 100;
+  var MIN_LISTINGS = 5;
+  var MARKET_WINDOW = 7;
+  var DAY_MS = 864e5;
+  var asDay = (now2 = Date.now()) => new Date(now2).toISOString().slice(0, 10);
+  var validPrice = (v) => Number.isSafeInteger(v) && v >= 500 && v <= 1e7;
+  var usd = (v) => new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+  }).format(v);
+  function dayIsRecent(day, maxAge, now2 = Date.now()) {
+    if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+    const date = Date.parse(day + "T00:00:00Z");
+    const age = (Date.parse(asDay(now2)) - date) / DAY_MS;
+    return Number.isFinite(date) && asDay(date) === day && age >= 0 && age <= maxAge;
+  }
+  function queryFor(raw) {
+    const car = identity(raw);
+    const years = yearSpan(raw, { first: 1980 });
+    const zip = typeof raw?.zip === "string" ? raw.zip.trim() : "";
+    return car && years && VALID_ZIP.test(zip) ? { ...car, ...years, zip } : null;
+  }
+  function validMarketResult(result, query2, now2 = Date.now()) {
+    return !!query2 && result?.outcome === "range" && result.source === "MarketCheck" && result.currency === "USD" && sameFamily(result, query2) && result.zip === query2.zip && result.year_from === query2.year_from && result.year_to === query2.year_to && result.radius_miles === MILES && Number.isInteger(result.count) && result.count >= MIN_LISTINGS && result.count <= 30 && [result.low, result.mid, result.high].every(validPrice) && result.low <= result.mid && result.mid <= result.high && dayIsRecent(result.date, 1, now2) && dayIsRecent(result.oldest, MARKET_WINDOW, now2) && dayIsRecent(result.latest, MARKET_WINDOW, now2) && result.oldest <= result.latest && result.latest <= result.date;
+  }
+  function directLink(text2) {
+    let url;
+    try {
+      url = new URL(text2);
+    } catch {
+      throw Error("Enter a direct HTTPS link for each listing.");
+    }
+    if (url.protocol !== "https:" || url.username || url.password || !url.hostname.includes(".") || url.pathname === "/" && !url.search)
+      throw Error("Use a direct HTTPS link to each listing.");
+    url.hash = "";
+    for (const name of [...url.searchParams.keys()])
+      if (/^(utm_|fbclid$|gclid$)/i.test(name)) url.searchParams.delete(name);
+    url.searchParams.sort();
+    if (url.pathname === "/" && !url.search) throw Error("Use a listing, not a homepage.");
+    if (url.pathname.length > 1) url.pathname = url.pathname.replace(/\/+$/, "");
+    return url.href;
+  }
+  function manualSample(ads, now2 = Date.now()) {
+    if (ads.length !== 3) throw Error("Enter three different comparable ads.");
+    const links = /* @__PURE__ */ new Set();
+    const rows2 = ads.map(({ link, price, date }) => {
+      link = directLink(link);
+      if (links.has(link)) throw Error("Use three different listings.");
+      if (!validPrice(price)) throw Error("Enter each asking price in whole dollars, from $500 to $10 million.");
+      if (!dayIsRecent(date, 30, now2)) throw Error("Use prices checked within the past 30 days.");
+      links.add(link);
+      return { link, price, date };
+    }).sort((a, b) => a.price - b.price);
+    const days = rows2.map((r) => r.date).sort();
+    return {
+      low: rows2[0].price,
+      mid: rows2[1].price,
+      high: rows2[2].price,
+      count: 3,
+      oldest: days[0],
+      latest: days[2],
+      source: "Your ads",
+      rows: rows2
+    };
+  }
+
+  // src/app/presentation.mjs
+  var el = (id) => document.getElementById(id);
+  var text = (id, value) => {
+    el(id).textContent = value;
+  };
+  var status = (message) => text("status", message);
+  function openPanel(id) {
+    el(id).open = true;
+    el(id).scrollIntoView({ block: "start" });
+  }
+  function placeTag(box, width, height, tw, th) {
+    const inset = 7, gap = 14;
+    const left = box.x * width / W, top = box.y * height / H;
+    const right = (box.x + box.w) * width / W, bottom = (box.y + box.h) * height / H;
+    const cx = (left + right) / 2, cy = (top + bottom) / 2;
+    const rooms = [
+      { room: width - right - tw, x: right + gap, y: cy - th / 2, ax: right - (right - left) * 0.22, ay: cy },
+      { room: left - tw, x: left - gap - tw, y: cy - th / 2, ax: left + (right - left) * 0.22, ay: cy },
+      { room: top - th, x: cx - tw / 2, y: top - gap - th, ax: cx, ay: top + (bottom - top) * 0.21 },
+      { room: height - bottom - th - 45, x: cx - tw / 2, y: bottom + gap, ax: cx, ay: bottom - (bottom - top) * 0.25 }
+    ];
+    const fit = rooms.find((r) => r.room >= gap + inset) || rooms.sort((a, b) => b.room - a.room)[0];
+    const x = clamp(fit.x, inset, Math.max(inset, width - tw - inset));
+    const y = clamp(fit.y, inset, Math.max(inset, height - th - inset - 48));
+    const ax = fit.ax, ay = fit.ay;
+    return { x, y, ax, ay, dx: clamp(ax, x, x + tw) - ax, dy: clamp(ay, y, y + th) - ay };
+  }
+  function draw(box) {
+    const hud = el("hud"), tag = el("tag"), video = el("preview");
+    hud.hidden = false;
+    const p = placeTag(box, video.clientWidth, video.clientHeight, tag.offsetWidth, tag.offsetHeight);
+    const pos = (name, x, y) => {
+      el(name).style.left = x + "px";
+      el(name).style.top = y + "px";
+    };
+    pos("tag", p.x, p.y);
+    pos("anchor", p.ax, p.ay);
+    pos("leader", p.ax, p.ay);
+    el("leader").style.width = Math.hypot(p.dx, p.dy) + "px";
+    el("leader").style.transform = "rotate(" + Math.atan2(p.dy, p.dx) + "rad)";
+  }
+  function displayIdentity(car, stage = "Vehicle locked") {
+    const label = car ? candidateText(car) : stage;
+    let year = "Year unconfirmed";
+    let data = "Tracking only";
+    if (car?.source === "camera") {
+      year = car.years ? yearText(car.years) + "?" : "Year unconfirmed";
+      data = car.years ? year : "Visual guess";
+    } else if (car?.source === "vin") {
+      year = yearText(car.years) + " · entered VIN";
+      data = year;
+    } else if (car?.source === "demo") {
+      data = "Simulation only";
+      year = "Simulated";
+    } else if (stage !== "Vehicle locked") data = "Local lock";
+    text("quick-id", label);
+    text("quick-year", year);
+    text("tag-name", label);
+    text("tag-data", data);
+    el("release").hidden = false;
+    el("second").disabled = !(car?.source === "camera" && car.views === 1);
+  }
+  function displayRange(range) {
+    const summary = range ? "Rough ask " + usd(range.low) + "–" + usd(range.high) : "No asking range yet";
+    text("quick-worth", summary);
+    text("tag-worth", range ? summary : "");
+    el("tag-worth").hidden = !range;
+  }
+  function clearActive() {
+    el("hud").hidden = true;
+    el("release").hidden = true;
+    el("second").disabled = true;
+    el("last-scan").open = false;
+    text("quick-id", "No active tag");
+    text("quick-year", "Year unconfirmed");
+    text("tag-name", "");
+    text("tag-data", "");
+    displayRange(null);
+  }
+  function historyEntry(label, note, image = null) {
+    el("last-scan").hidden = false;
+    el("last-scan").open = false;
+    text("scan-result", label);
+    text("scan-note", note);
+    el("scan-preview").open = false;
+    el("scan-preview").hidden = !image;
+    if (image) el("scan-image").src = image;
+    else el("scan-image").removeAttribute("src");
+  }
+  function eraseHistory() {
+    historyEntry("", "");
+    el("last-scan").hidden = true;
+  }
+
+  // src/app/camera.mjs
+  function createCamera(scanner2) {
+    const video = el("preview");
+    let stream = null, token = 0, tick = null, photoURL = null;
+    const stopTracks = (source) => source?.getTracks().forEach((t) => t.stop());
+    function stop(message = "Camera off.") {
+      token++;
+      clearInterval(tick);
+      tick = null;
+      const old = stream;
+      stream = null;
+      scanner2.end();
+      stopTracks(old);
+      video.srcObject = null;
+      el("intro").hidden = false;
+      text("camera", "Start Camera");
+      el("camera").disabled = false;
+      el("capture").disabled = true;
+      status(message);
+    }
+    async function start() {
+      if (stream) return stop();
+      const id = ++token;
+      const active = () => token === id && !document.hidden;
+      el("camera").disabled = true;
+      status("Opening the rear camera…");
+      try {
+        const capture = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 960 },
+            frameRate: { ideal: 24, max: 30 }
+          },
+          audio: false
+        });
+        if (!active()) {
+          stopTracks(capture);
+          return;
+        }
+        stream = capture;
+        capture.getVideoTracks()[0]?.addEventListener("ended", () => {
+          if (id === token) stop("Camera disconnected. Restart when ready.");
+        }, { once: true });
+        video.srcObject = capture;
+        await video.play();
         if (!active()) return;
-        boxes=items.filter(d=>['car','truck','bus'].includes(d.class)).map(d=>{
-          const [x,y,bw,bh]=d.bbox;
-          return {x:x*W/w,y:y*H/h,w:bw*W/w,h:bh*H/h,score:d.score};
-        }).filter(b=>b.w>13&&b.h>10);
-        boxTime=performance.now();
-        if (target?.kind==='vehicle') {
-          const match=sameBox(target.box,boxes);
-          if (match) {
-            target.box=match;target.lostAt=0;drawVehicle(match);
-            info.textContent='Vehicle locked';
-          } else {
-            hud.hidden=true; // Don't leave the old ID floating over the pavement.
-            target.lostAt ||= boxTime;
-            info.textContent='Looking for the same vehicle…';
+        el("intro").hidden = true;
+        text("camera", "Stop Camera");
+        el("capture").disabled = false;
+        el("camera").disabled = false;
+        status("Loading local car detection…");
+        const model = await loadDetector();
+        if (!active()) return;
+        scanner2.begin(model);
+        tick = setInterval(scanner2.guard, 80);
+      } catch {
+        if (!active()) return;
+        if (!stream || !ready(video))
+          stop("Open the HTTPS page in Safari and allow camera access.");
+        else {
+          scanner2.end();
+          status("Detector unavailable. No uploads. Restart the camera to retry.");
+        }
+      } finally {
+        if (token === id) el("camera").disabled = false;
+      }
+    }
+    function discard() {
+      if (photoURL) URL.revokeObjectURL(photoURL);
+      photoURL = null;
+      el("saved-frame").removeAttribute("src");
+      el("frame-link").removeAttribute("href");
+      el("snapshot").hidden = true;
+    }
+    el("camera").addEventListener("click", start);
+    el("frame-clear").addEventListener("click", discard);
+    el("capture").addEventListener("click", () => {
+      const id = token;
+      const source = stream && freeze(video);
+      if (!source) return;
+      source.toBlob((blob) => {
+        if (!blob || token !== id || !stream) return;
+        discard();
+        photoURL = URL.createObjectURL(blob);
+        el("saved-frame").src = el("frame-link").href = photoURL;
+        el("snapshot").hidden = false;
+        el("snapshot").open = true;
+        status("One frame saved locally. See Saved frame below.");
+      }, "image/jpeg", 0.86);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden && (stream || el("camera").disabled)) stop("Camera paused. Tap Start Camera to resume.");
+    });
+    return { shutdown() {
+      stop();
+      discard();
+    } };
+  }
+
+  // src/app/continuity.mjs
+  var MAX_AGE_MS = 580;
+  var LOCK_TTL_MS = 900;
+  var SCENE_LIMIT = 38;
+  var COLS = 9;
+  var ROWS = 7;
+  var count = COLS * ROWS;
+  function scene(frame) {
+    const samples = new Float32Array(80);
+    let n = 0;
+    for (let y = 10; y < H; y += 20) {
+      for (let x = 10; x < W; x += 20) {
+        const k = (y * W + x) * 4;
+        samples[n++] = (frame[k] + 2 * frame[k + 1] + frame[k + 2]) / 4;
+      }
+    }
+    return samples;
+  }
+  function residual(a, b) {
+    let bias = 0, spread = 0;
+    for (let i = 0; i < a.length; i++) bias += b[i] - a[i];
+    bias /= a.length;
+    for (let i = 0; i < a.length; i++) spread += Math.abs(b[i] - a[i] - bias);
+    return spread / a.length;
+  }
+  function signature(frame, box) {
+    const luma = new Float32Array(count), chroma = new Float32Array(count * 2);
+    let mean = 0, square = 0;
+    for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
+      let r = 0, g = 0, b = 0;
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+        const u = 0.06 + 0.88 * (col + (i + 0.5) / 3) / COLS;
+        const v = 0.09 + 0.82 * (row + (j + 0.5) / 3) / ROWS;
+        const x = clamp(Math.floor(box.x + box.w * u), 0, W - 1);
+        const y = clamp(Math.floor(box.y + box.h * v), 0, H - 1);
+        const offset = 4 * (y * W + x);
+        r += frame[offset];
+        g += frame[offset + 1];
+        b += frame[offset + 2];
+      }
+      const n = row * COLS + col;
+      const value = luma[n] = (r + 2 * g + b) / 36;
+      mean += value;
+      square += value * value;
+      chroma[2 * n] = (r - g) / 9;
+      chroma[2 * n + 1] = (b - g) / 9;
+    }
+    mean /= count;
+    return { luma, chroma, mean, contrast: Math.sqrt(Math.max(0, square / count - mean * mean)) };
+  }
+  function appearance(a, b) {
+    let color = 0;
+    for (let i = 0; i < a.chroma.length; i++) color += Math.abs(a.chroma[i] - b.chroma[i]);
+    return {
+      color: color / a.chroma.length,
+      light: Math.abs(a.mean - b.mean),
+      shape: residual(a.luma, b.luma),
+      contrast: b.contrast / Math.max(1, a.contrast)
+    };
+  }
+  function similar(a, b, strict = false) {
+    const change = appearance(a, b);
+    return b.contrast >= 6 && change.contrast >= 0.44 && change.contrast <= 2.25 && change.color <= (strict ? 14 : 23) && change.light <= (strict ? 38 : 58) && change.shape <= Math.min(strict ? 22 : 31, Math.max(12, a.contrast * (strict ? 0.69 : 0.9)));
+  }
+  function observe(frame, chosen, at) {
+    if (!chosen?.box) return { reason: chosen?.reason || "empty" };
+    const look = signature(frame, chosen.box);
+    if (!(look.contrast >= 6)) return { reason: "flat" };
+    return { ...chosen, at, look, scene: scene(frame) };
+  }
+  function lockOn(obs) {
+    if (!obs?.look) throw Error("Need one confirmed observation");
+    return { origin: obs.look, latest: obs, lastScene: obs.scene };
+  }
+  function advance(lock, frame, boxes, capturedAt, now2) {
+    const old = lock.latest;
+    if (capturedAt < old.at) return { ignored: true };
+    if (now2 - capturedAt > MAX_AGE_MS || capturedAt - old.at > LOCK_TTL_MS) return { reason: "stale" };
+    const observation = observe(frame, followBox(old.box, boxes), capturedAt);
+    if (!observation.look) return observation;
+    if (residual(old.scene, observation.scene) > SCENE_LIMIT || !similar(lock.origin, observation.look) || !similar(old.look, observation.look))
+      return { reason: "changed" };
+    return { lock: { ...lock, latest: observation, lastScene: observation.scene } };
+  }
+  function checkLive(lock, frame, now2) {
+    if (!frame || now2 - lock.latest.at > LOCK_TTL_MS) return { reason: "stale" };
+    const nextScene = scene(frame);
+    if (residual(lock.lastScene, nextScene) > SCENE_LIMIT) return { reason: "pan" };
+    const b = lock.latest.box, current = signature(frame, b);
+    if (!similar(lock.origin, current) || !similar(lock.latest.look, current))
+      return { reason: "changed" };
+    return { lock: { ...lock, lastScene: nextScene } };
+  }
+  function aim(previous, frame, boxes, capturedAt, now2) {
+    if (now2 - capturedAt > MAX_AGE_MS) return null;
+    const obs = observe(frame, selectAt(boxes, RETICLE, true), capturedAt);
+    if (!obs.look) return null;
+    const stable = previous && capturedAt > previous.latest.at && capturedAt - previous.latest.at <= 720 && capturedAt - previous.first.at <= 1800 && samePosition(previous.first.box, obs.box, true) && similar(previous.first.look, obs.look, true) && residual(previous.latest.scene, obs.scene) <= SCENE_LIMIT;
+    const sample = stable ? { first: previous.first, latest: obs, count: previous.count + 1 } : { first: obs, latest: obs, count: 1 };
+    return { ...sample, ready: sample.count >= 3 && capturedAt - sample.first.at >= 460 };
+  }
+  function sameAim(sample, fresh) {
+    return !!sample?.ready && !!fresh?.look && fresh.at - sample.latest.at <= MAX_AGE_MS && fresh.at >= sample.latest.at && samePosition(sample.first.box, fresh.box, true) && similar(sample.first.look, fresh.look, true) && similar(sample.latest.look, fresh.look, true) && residual(sample.latest.scene, fresh.scene) <= SCENE_LIMIT;
+  }
+
+  // src/app/network.mjs
+  function endpoint(input, code) {
+    const url = new URL(input.trim());
+    if (url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") || url.username || url.password || url.search || url.hash || url.port || !["/", "/identify"].includes(url.pathname) || code.length < 24 || code.length > 256 || /[^\x20-\x7e]/.test(code)) throw Error("Check the Worker address and access code.");
+    return { origin: url.origin, code };
+  }
+  var Budget = class {
+    used = 0;
+    autoUsed = 0;
+    marketUsed = 0;
+    paused = false;
+    marketPaused = false;
+    get available() {
+      return !this.paused && this.used < ID_LIMIT;
+    }
+    get automatic() {
+      return this.available && this.autoUsed < AUTO_LIMIT;
+    }
+    get market() {
+      return !this.marketPaused && this.marketUsed < 3;
+    }
+    reserve(auto) {
+      if (!this.available || auto && !this.automatic) return false;
+      this.used++;
+      if (auto) this.autoUsed++;
+      return true;
+    }
+  };
+  async function post(mode, path, payload, controller, ms) {
+    if (!mode?.origin || !mode.code || controller.signal.aborted) throw Error("Canceled");
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      const res = await fetch(mode.origin + path, {
+        method: "POST",
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+        signal: controller.signal,
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + mode.code },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw Object.assign(Error("Worker error"), { status: res.status });
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  async function identify(mode, image, shape, controller) {
+    const result = await post(mode, "/identify", shape ? { image, mode: "shape" } : { image }, controller, 19e3);
+    if (shape && result?.mode !== "shape") throw Error("shape-mismatch");
+    if (!["likely", "uncertain", "no_target"].includes(result?.outcome)) throw Error("invalid-response");
+    if (result.outcome === "likely" && !identity(result)) return { outcome: "uncertain" };
+    return result;
+  }
+  function market(mode, query2, controller) {
+    const payload = queryFor(query2);
+    if (!payload) throw Error("Invalid market query");
+    return post(mode, "/worth", payload, controller, 12e3);
+  }
+  function errorText(err, pricing = false) {
+    if (err?.status === 401) return "Check your HUD access code.";
+    if (err?.status === 429) return "Limit reached. Automatic requests are paused.";
+    if (pricing && [403, 404, 503].includes(err?.status)) return "Market lookup is off. You can still compare your ads.";
+    if (err?.name === "AbortError") return "The request timed out. Nothing will retry automatically.";
+    if (err?.message === "shape-mismatch") return "This Worker did not confirm shape-only mode.";
+    if (err?.message === "invalid-response") return "Could not read the model reply.";
+    return pricing ? "Market lookup unavailable. Compare ads locally." : "Worker unavailable. Local tracking still works.";
+  }
+
+  // src/app/pricing.mjs
+  var state = (message) => text("worth-status", message);
+  var query = () => queryFor({
+    make: el("worth-make").value,
+    model: el("worth-model").value,
+    year_from: Number(el("worth-from").value),
+    year_to: Number(el("worth-to").value),
+    zip: el("worth-zip").value
+  });
+  var rows = [1, 2, 3];
+  function createPricing({ getMode, budget, redraw }) {
+    let bound = null, request = null;
+    const book = /* @__PURE__ */ new Map();
+    const index = (q) => JSON.stringify([q.make.toLowerCase(), q.model.toLowerCase(), q.year_from, q.year_to, q.zip]);
+    const matches = (q) => bound && sameFamily(bound, q) && bound.years && bound.years.year_from === q.year_from && bound.years.year_to === q.year_to;
+    const update = (range) => {
+      displayRange(range);
+      redraw();
+    };
+    for (const n of rows) {
+      const row = document.createElement("fieldset");
+      row.innerHTML = "<legend>Ad " + n + '</legend><label>Asking price ($)<input id="comp-price-' + n + '" type="number" min="500" max="10000000" step="1" required></label><label>Direct ad link<input id="comp-url-' + n + '" type="url" autocomplete="off" required></label><label>Price checked on<input id="comp-date-' + n + '" type="date" required></label>';
+      el("ads").append(row);
+    }
+    function abort() {
+      request?.abort();
+      request = null;
+      el("worth-auto").disabled = false;
+    }
+    function clearRows() {
+      for (const n of rows) for (const field of ["price", "url", "date"]) el("comp-" + field + "-" + n).value = "";
+      el("ads-confirm").checked = false;
+      el("worth-links").replaceChildren();
+    }
+    function invalidate() {
+      abort();
+      displayRange(null);
+      el("worth-links").replaceChildren();
+      state("");
+    }
+    function attach(car) {
+      const before = query();
+      invalidate();
+      bound = car?.source === "camera" || car?.source === "vin" ? car : null;
+      if (!bound) return;
+      if (!sameFamily(before, bound) || yearText(before) !== yearText(bound.years)) clearRows();
+      el("worth-make").value = bound.make;
+      el("worth-model").value = bound.model;
+      el("worth-from").value = bound.years?.year_from ?? "";
+      el("worth-to").value = bound.years?.year_to ?? "";
+      el("worth-confirm").checked = false;
+      const q = query();
+      if (q && book.has(index(q))) render(q, book.get(index(q)), false);
+    }
+    function detach() {
+      bound = null;
+      abort();
+      el("worth-panel").open = false;
+      displayRange(null);
+      state("");
+      el("worth-links").replaceChildren();
+      el("worth-confirm").checked = false;
+    }
+    function render(q, range, allowUserYears) {
+      const place = q.make + " " + q.model + " · " + yearText(q) + " · ZIP " + q.zip;
+      const dates = range.oldest === range.latest ? range.latest : range.oldest + " to " + range.latest;
+      const source = range.source === "MarketCheck" ? range.count + " MarketCheck used dealer listings within " + range.radius_miles + " mi. Middle 50% of this sample. Mileage, trim and condition vary." : "Three user-checked asking prices. Full sample range.";
+      const summary = "Rough ask " + usd(range.low) + "–" + usd(range.high) + " · median " + usd(range.mid);
+      const userYear = allowUserYears && sameFamily(q, bound) && !bound.years;
+      state([place, summary, "Observed " + dates, source, "No appraisal or sale estimate."].join(" · "));
+      if (matches(q) || userYear) {
+        if (userYear) {
+          text("quick-year", yearText(q) + " · entered");
+          text("tag-data", yearText(q) + " · entered");
+        }
+        update(range);
+      } else {
+        update(null);
+        state(el("worth-status").textContent + " Separate comparison. No matching live tag.");
+      }
+      el("worth-links").replaceChildren(...(range.rows || []).map((row) => {
+        const li = document.createElement("li"), a = document.createElement("a");
+        a.href = row.link;
+        a.textContent = usd(row.price) + " · " + row.date;
+        a.rel = "noopener noreferrer";
+        a.target = "_blank";
+        li.append(a);
+        return li;
+      }));
+    }
+    function record(q, range) {
+      if (book.size >= 10) book.delete(book.keys().next().value);
+      book.set(index(q), range);
+      render(q, range, true);
+    }
+    function checkedQuery() {
+      const q = query();
+      if (!q || !el("worth-confirm").checked) {
+        state("Check make, model, years and a five-digit US ZIP. Use years from 1980 onward, up to eight years apart.");
+        return null;
+      }
+      return q;
+    }
+    function resetEnteredYear() {
+      if (bound && !bound.years) {
+        text("quick-year", "Year unconfirmed");
+        text("tag-data", "Visual guess");
+      }
+    }
+    el("compare").addEventListener("click", () => openPanel("worth-panel"));
+    el("worth-form").addEventListener("input", (event) => {
+      if (event.target.id.startsWith("worth-") && event.target.id !== "worth-confirm")
+        el("worth-confirm").checked = false;
+      if (event.target.id.startsWith("comp-")) el("ads-confirm").checked = false;
+      invalidate();
+      resetEnteredYear();
+      redraw();
+    });
+    el("worth-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      invalidate();
+      const q = checkedQuery();
+      if (!q || !el("ads-confirm").checked) return;
+      try {
+        record(q, manualSample(rows.map((n) => ({
+          price: Number(el("comp-price-" + n).value),
+          link: el("comp-url-" + n).value.trim(),
+          date: el("comp-date-" + n).value
+        }))));
+      } catch (err) {
+        state(err.message);
+      }
+    });
+    el("worth-auto").addEventListener("click", async () => {
+      if (request) return;
+      invalidate();
+      const q = checkedQuery(), mode = getMode();
+      if (!q) return;
+      if (!mode?.origin) {
+        state("Enable Live ID for a configured Worker or use three ads offline.");
+        return;
+      }
+      if (!budget.market) {
+        state("Market limit reached. No request sent. Use your own ads.");
+        return;
+      }
+      const ctrl = request = new AbortController();
+      el("worth-auto").disabled = true;
+      state("Checking dealer asking prices…");
+      budget.marketUsed++;
+      try {
+        const result = await market(mode, q, ctrl);
+        if (ctrl !== request || ctrl.signal.aborted) return;
+        if (!validMarketResult(result, q)) {
+          state("No supported range. Need at least five fresh, matching US dealer ads.");
+          return;
+        }
+        record(q, result);
+      } catch (err) {
+        if (err.status === 429) budget.marketPaused = true;
+        if (ctrl === request) state(errorText(err, true));
+      } finally {
+        if (ctrl === request) abort();
+      }
+    });
+    el("worth-clear").addEventListener("click", () => {
+      book.clear();
+      invalidate();
+      clearRows();
+      resetEnteredYear();
+      el("worth-confirm").checked = false;
+      redraw();
+      state("Local comparisons cleared.");
+    });
+    return { attach, detach, clear() {
+      detach();
+      book.clear();
+      clearRows();
+      el("worth-form").reset();
+    } };
+  }
+
+  // src/app/scanner.mjs
+  var noUpload = {
+    empty: "No single vehicle detected. Try another angle.",
+    small: "Car too small for a reliable crop. Frame more of the body.",
+    ambiguous: "Two cars overlap. Tap a clear view of one vehicle.",
+    person: "A person is in the crop. Wait for a clear view.",
+    flat: "Too little visible detail. Try a clearer view.",
+    changed: "The target changed. Hold steady and tap again.",
+    stale: "Detection too slow. Hold steady and try again.",
+    duplicate: "That view is too similar. Shift slightly and try again.",
+    quality: "Could not prepare a clear, bounded JPEG."
+  };
+  var now = () => performance.now();
+  function createScanner() {
+    const video = el("preview"), sample = makeSampler();
+    const budget = new Budget();
+    let model = null, mode = null, session = 0, sequence = 0, timer;
+    let selected = null, active = null, pendingVin = null;
+    let armed = false, aimSample = null, aimStarted = 0, lastVideoTime = -1, lastFrameAt = 0;
+    let lastAimMediaTime = -1;
+    const redraw = () => {
+      if (active) draw(active.lock.latest.box);
+    };
+    const pricing = createPricing({ getMode: () => mode, budget, redraw });
+    function updateControls() {
+      const canArm = model && mode?.origin && el("hands-free").checked && !pendingVin && !active && !selected && budget.automatic;
+      el("one-scan").hidden = !canArm;
+      el("aim-reticle").hidden = el("armed").hidden = !(armed && canArm);
+      text("one-scan", armed ? "Cancel hands-free" : "Arm one hands-free scan");
+      el("aim-reticle").dataset.state = aimSample ? "steady" : "ready";
+    }
+    function disarm() {
+      armed = false;
+      aimSample = null;
+      lastAimMediaTime = -1;
+      updateControls();
+    }
+    function invalidate() {
+      sequence++;
+      if (selected?.posted) historyEntry("Canceled", "The active lock ended before the reply.");
+      selected?.controller.abort();
+      selected = active = null;
+      pendingVin = null;
+      disarm();
+      pricing.detach();
+      clearActive();
+    }
+    function release(note = "No active tag. Tap one car to start again.") {
+      invalidate();
+      status(note);
+    }
+    function reject(reason) {
+      const message = noUpload[reason] || noUpload.changed;
+      release(message + " No frame sent.");
+      historyEntry("No frame sent", message);
+    }
+    function toggleArm() {
+      if (armed) {
+        disarm();
+        status("Hands-free canceled.");
+        return;
+      }
+      if (!model || !mode?.origin || !el("hands-free").checked || !budget.automatic || active || selected || pendingVin || document.hidden) return;
+      aimStarted = now();
+      armed = true;
+      aimSample = null;
+      updateControls();
+      video.scrollIntoView({ block: "center" });
+      status("Hold the reticle on one car for a single scan.");
+    }
+    function guard() {
+      if (!model) return;
+      const t = now();
+      if (armed && t - aimStarted > 15e3) {
+        disarm();
+        status("Hands-free expired. No frame sent.");
+      }
+      if (!ready(video) || video.paused || document.hidden) {
+        if (active || selected || armed) release("Camera interrupted. Tag cleared.");
+        return;
+      }
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        lastFrameAt = t;
+      }
+      if (t - lastFrameAt > 650) {
+        if (active || selected || armed) release("Camera paused. Tag cleared.");
+        return;
+      }
+      if (!active) return;
+      try {
+        const checked = checkLive(active.lock, sample(video), t);
+        if (checked.lock) active.lock = checked.lock;
+        else release("View changed. Tap the car again.");
+      } catch {
+        release("Camera interrupted. Tag cleared.");
+      }
+    }
+    async function track(id) {
+      if (id !== session || !model) return;
+      const subject = active, intent = sequence, started = now();
+      const live = () => id === session && intent === sequence && active === subject && !!model && !document.hidden;
+      try {
+        if (!ready(video) || video.paused || !subject && !armed) return;
+        if (!subject) {
+          if (video.currentTime <= lastAimMediaTime) return;
+          lastAimMediaTime = video.currentTime;
+        }
+        const at = now();
+        const source = freeze(video, false);
+        if (!source) return;
+        const boxes = await detect(model, source, false, live);
+        if (!live() || !boxes) return;
+        const frame = sample(source);
+        if (subject) {
+          const next = advance(subject.lock, frame, boxes, at, now());
+          if (next.ignored) return;
+          if (!next.lock) {
+            release("Lost the selected car. Tap again.");
+            return;
           }
+          subject.lock = next.lock;
+          guard();
+          if (active === subject) redraw();
+        } else if (armed) {
+          aimSample = aim(aimSample, frame, boxes, at, now());
+          updateControls();
+          if (aimSample?.ready) void select(RETICLE, { automatic: aimSample });
+        }
+      } catch {
+        if (live()) release("Local detection interrupted. Tap again when ready.");
+      } finally {
+        if (id === session && model) {
+          const delay = Math.max(40, Math.min(165, 252 - (now() - started)));
+          timer = setTimeout(() => track(id), delay);
         }
       }
-      detectorTimer=setTimeout(()=>update().catch(onFailure),180);
-    };
-    function onFailure(){
-      if (!active()) return;
-      if (target?.kind==='vehicle') dropLock();
-      boxes=[];boxTime=-Infinity;
-      info.textContent='Whole-car detector unavailable · detail lock still works';
     }
-    await update().catch(onFailure);
-  } catch {
-    if(active() && !target) info.textContent='Whole-car detector unavailable · tap a distinct detail';
-  }
-}
-
-function stop() {
-  clearInterval(timer);
-  clearTimeout(detectorTimer);
-  detectorSession++; boxes=[]; boxTime=-Infinity;
-  stream?.getTracks().forEach(t => t.stop());
-  stream = target = display = null;
-  resetVisionTarget(false);
-  misses = 0;
-  video.srcObject = null;
-  hud.hidden = true;
-  button.textContent = 'Start Camera';
-  capture.disabled = true;
-  info.textContent = 'Camera off.';
-}
-
-button.addEventListener('click', async () => {
-  if (stream) return stop();
-  button.disabled = true;
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } }, audio: false
+    function begin(detector) {
+      model = detector;
+      lastFrameAt = now();
+      lastVideoTime = video.currentTime;
+      status(mode?.origin ? "Live ID ready. Tap inside one car." : mode?.demo ? "Tap a car for a simulated label." : "Local tracking ready. Tap a car or open ID setup.");
+      updateControls();
+      void track(++session);
+    }
+    function end() {
+      clearTimeout(timer);
+      model = null;
+      session++;
+      invalidate();
+    }
+    function setMode(value) {
+      mode = value;
+      invalidate();
+      eraseHistory();
+      updateControls();
+    }
+    function display(car, message) {
+      active.car = car;
+      displayIdentity(car);
+      pricing.attach(car);
+      redraw();
+      status(message);
+      if (!budget.available) el("second").disabled = true;
+    }
+    function applyResult(result, image, second, shape, elapsed) {
+      const car = compareViews(second?.car, result);
+      const note = [
+        shape ? "Shape-only test." : "Visual guess.",
+        "One cropped frame.",
+        (elapsed / 1e3).toFixed(1) + " s."
+      ].join(" ");
+      if (!car) {
+        active.car = null;
+        const message = second ? "Views disagree or are unclear. Try a new scan." : result.reason === "no_shape_clue" ? "No body feature supported this guess." : result.reason === "format_mismatch" ? "Could not interpret the model response." : "No reliable match. Try a front or rear three-quarter view.";
+        if (result.outcome === "no_target") release(message);
+        else {
+          displayIdentity(null, "Uncertain");
+          redraw();
+          status(message);
+        }
+        historyEntry("Uncertain", message + " " + note, image);
+        return;
+      }
+      const advice = car.years ? "Two views agree. The year range is approximate." : second ? "Model agrees. Year unconfirmed." : "For a year range, shift slightly and choose Second view.";
+      display(car, advice);
+      historyEntry(candidateText(car), note + " " + (car.years ? "Two-view visual range " + yearText(car.years) + "?" : "Year unconfirmed."), image);
+    }
+    async function select(point, { automatic = null, second = null } = {}) {
+      if (!model || !ready(video) || video.paused || document.hidden) {
+        if (armed) disarm();
+        status("Wait for local car detection. No frame sent.");
+        return;
+      }
+      const vin2 = pendingVin, current = mode;
+      const shape = el("shape-test").checked;
+      const auto = !!automatic;
+      if (auto && (!armed || !current?.origin || !budget.automatic)) return;
+      if (second && (second !== active || second.car?.source !== "camera" || second.car.views !== 1)) return;
+      invalidate();
+      const ticket = selected = { controller: new AbortController(), posted: false, usingVin: !!vin2 };
+      const serial = sequence;
+      const valid = () => sequence === serial && selected === ticket && !!model && current === mode && !document.hidden;
+      const at = now();
+      try {
+        const source = freeze(video);
+        if (!source || at - lastFrameAt > 650) return reject("stale");
+        status("Checking the selected car locally…");
+        updateControls();
+        const boxes = await detect(model, source, true, valid);
+        if (!valid()) return;
+        if (!boxes || now() - at > MAX_AGE_MS) return reject("stale");
+        const chosen = selectAt(boxes, point, auto);
+        const obs = observe(sample(source), chosen, at);
+        if (!obs.look) return reject(obs.reason);
+        if (auto && !sameAim(automatic, obs)) return reject("changed");
+        if (second) {
+          const before = second.lock.latest;
+          if (!samePosition(before.box, obs.box) || !similar(second.lock.origin, obs.look) || !similar(before.look, obs.look)) return reject("changed");
+          if (residual(second.lock.origin.luma, obs.look.luma) < 2.5) {
+            active = second;
+            display(second.car, noUpload.duplicate + " No frame sent.");
+            return;
+          }
+        }
+        const verified = checkLive(lockOn(obs), sample(video), now());
+        if (!verified.lock) return reject("changed");
+        active = { lock: verified.lock, car: null };
+        displayIdentity(null);
+        redraw();
+        if (vin2) {
+          display(vin2, "Entered VIN applied to this lock only.");
+          return;
+        }
+        if (!current) {
+          status("Vehicle locked locally. Open ID setup to identify.");
+          return;
+        }
+        if (current.demo) {
+          display({ make: "Demo", model: "Sedan", source: "demo" }, "Simulation only. No frame sent.");
+          historyEntry("Demo Sedan", "Simulated result. No frame sent.");
+          return;
+        }
+        if (!budget.available || auto && !budget.automatic) {
+          status("Request limit reached. Local tracking only.");
+          historyEntry("Limit reached", "No frame sent.");
+          return;
+        }
+        if (obs.box.w * source.width / 160 < 96 || obs.box.h * source.height / 200 < 60)
+          return reject("small");
+        const image = encodeCrop(source, obs.rect);
+        if (!image) return reject("quality");
+        guard();
+        if (!valid() || !active) return;
+        if (now() - at > MAX_AGE_MS) return reject("stale");
+        if (!budget.reserve(auto)) return reject("stale");
+        ticket.posted = true;
+        historyEntry("Checking…", "One frame from this lock.", image);
+        displayIdentity(null, "Identifying…");
+        redraw();
+        status("One crop sent. Hold the same car in view.");
+        const result = await identify(current, image, shape, ticket.controller);
+        if (!valid()) return;
+        guard();
+        if (!valid() || !active) return;
+        if (ticket.controller.signal.aborted) throw new DOMException("Timed out", "AbortError");
+        ticket.posted = false;
+        applyResult(result, image, second, shape, now() - at);
+      } catch (err) {
+        if (!valid()) return;
+        if (!ticket.posted) {
+          reject("stale");
+          return;
+        }
+        if (err.status === 429) budget.paused = true;
+        ticket.posted = false;
+        const explanation = errorText(err);
+        historyEntry("No result", explanation);
+        status(explanation);
+        if (active) {
+          displayIdentity(null, "No result");
+          redraw();
+        }
+      } finally {
+        if (selected === ticket) {
+          selected = null;
+          updateControls();
+        }
+      }
+    }
+    video.addEventListener("click", (event) => void select(toPreview(event, video.getBoundingClientRect())));
+    el("second").addEventListener("click", () => {
+      if (active) void select(center(active.lock.latest.box), { second: active });
     });
-    video.srcObject = stream;
-    await video.play();
-    button.textContent = 'Stop Camera';
-    capture.disabled = false;
-    info.textContent = 'Loading whole-car detection · you can still tap to scan';
-    timer = setInterval(track, 85);
-    startDetector();
-  } catch {
-    stop();
-    info.textContent = 'Use the HTTPS link in Safari and allow camera access.';
-  } finally {
-    button.disabled = false;
+    el("release").addEventListener("click", () => release());
+    el("clear-scan").addEventListener("click", () => {
+      release("Scan history cleared.");
+      eraseHistory();
+    });
+    window.addEventListener("resize", redraw);
+    return {
+      begin,
+      end,
+      guard,
+      setMode,
+      disarm,
+      toggleArm,
+      settingsChanged() {
+        release("Scan settings changed. Tap one car when ready.");
+      },
+      armVin(car) {
+        if (!model) return false;
+        invalidate();
+        pendingVin = car;
+        updateControls();
+        status("Tap the car that matches your entered VIN.");
+        return true;
+      },
+      cancelVin() {
+        if (pendingVin || selected?.usingVin || active?.car?.source === "vin") release("VIN binding cleared.");
+      },
+      clear() {
+        mode = null;
+        end();
+        pricing.clear();
+        eraseHistory();
+      }
+    };
   }
-});
 
-let frameURL;
-capture.addEventListener('click', () => {
-  if (!stream || video.readyState < 2 || !video.videoWidth) return;
-  const frame = document.createElement('canvas');
-  const ratio = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
-  frame.width = Math.round(video.videoWidth * ratio);
-  frame.height = Math.round(video.videoHeight * ratio);
-  frame.getContext('2d').drawImage(video, 0, 0, frame.width, frame.height);
-  frame.toBlob(blob => {
-    if (!blob) { info.textContent = 'Could not save this frame. Try again.'; return; }
-    if (frameURL) URL.revokeObjectURL(frameURL);
-    frameURL = URL.createObjectURL(blob);
-    $('saved-frame').src = $('frame-link').href = frameURL;
-    $('snapshot').hidden = false;
-    $('snapshot').open = true;
-    info.textContent = 'Frame saved locally. Use Download JPEG to keep it.';
-  }, 'image/jpeg', 0.86);
-});
-
-const vinField = $('vin'), lookup = $('lookup-status'), decode = $('decode');
-let lookupVersion = 0, pending;
-const vinText = s => s.toUpperCase().replace(/[\s-]+/g, '');
-const validVin = s => /^[A-HJ-NPR-Z0-9]{17}$/.test(s);
-const value = s => s && !/^(0|not applicable|not reported|unknown|n\/a)$/i.test(String(s).trim())
-  ? String(s).trim() : '';
-function showFacts(rows) {
-  $('facts').replaceChildren(...rows.map(([name, fact]) => {
-    const li = document.createElement('li');
-    li.textContent = name ? name + ': ' + fact : fact;
-    return li;
-  }));
-}
-function clearProfile() {
-  cancelVisionRequest();
-  vinArmed = vinBound = false;
-  blankIdentity();
-  hud.hidden = true;
-  target = display = null; // A changed VIN cannot relabel an old tracked car.
-}
-function profile(v) {
-  const identity = [v.ModelYear, v.Make, v.Model].map(value).filter(Boolean).join(' ');
-  if (!value(v.Make) || !value(v.Model) || !value(v.ModelYear) ||
-      String(v.ErrorCode ?? '').trim() !== '0') return null;
-  const hp = value(v.EngineHP), high = value(v.EngineHP_to);
-  const power = hp ? hp + (high && high !== hp ? '–' + high : '') + ' hp (manufacturer-reported)' : '';
-  const engine = [value(v.DisplacementL) && value(v.DisplacementL) + ' L',
-                  value(v.EngineCylinders) && value(v.EngineCylinders) + ' cylinders',
-                  value(v.EngineModel)].filter(Boolean).join(' · ');
-  const trans = [value(v.TransmissionSpeeds) && value(v.TransmissionSpeeds) + '-speed',
-                 value(v.TransmissionStyle)].filter(Boolean).join(' ');
-  const plant = [v.PlantCity, v.PlantState, v.PlantCountry].map(value).filter(Boolean).join(', ');
-  return { identity, power: hp ? hp + (high && high !== hp ? '–' + high : '') + ' hp' : '',
-    rows: [['Source', 'NHTSA vPIC, entered VIN; not visually confirmed'],
-      ['Trim / series', [value(v.Trim), value(v.Series)].filter(Boolean).join(' / ')],
-      ['Body', value(v.BodyClass)], ['Engine', engine], ['Factory output', power],
-      ['Fuel', value(v.FuelTypePrimary)], ['Drive', value(v.DriveType)],
-      ['Transmission', trans], ['Assembly', plant]].filter(row => row[1]) };
-}
-
-vinField.addEventListener('input', () => {
-  lookupVersion++;
-  pending?.abort();
-  decode.disabled = false;
-  clearProfile();
-  lookup.textContent = 'Tap Decode VIN to look it up. Only the VIN is sent.';
-});
-$('vin-form').addEventListener('submit', async event => {
-  event.preventDefault();
-  const version = ++lookupVersion;
-  pending?.abort();
-  clearProfile();
-  const vin = vinText(vinField.value);
-  if (!validVin(vin)) {
-    lookup.textContent = 'Enter all 17 VIN characters. I, O and Q are not used.';
-    return;
-  }
-  const controller = pending = new AbortController();
-  const deadline = setTimeout(() => controller.abort(), 12000);
-  decode.disabled = true;
-  lookup.textContent = 'Checking NHTSA…';
-  try {
-    const url = 'https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/' +
-      encodeURIComponent(vin) + '?format=json';
-    const response = await fetch(url, { signal: controller.signal, credentials: 'omit' });
-    if (!response.ok) throw Error('VIN lookup unavailable');
-    const payload = await response.json();
-    if (version !== lookupVersion) return;
-    const result = profile(payload.Results?.[0] || {});
-    if (!result) {
-      lookup.textContent = 'No clean decode. Check the VIN; no vehicle label was assigned.';
-      return;
+  // src/app/controls.mjs
+  function createControls(scanner2) {
+    el("hands-free").checked = false;
+    el("shape-test").checked = false;
+    try {
+      el("worker").value = localStorage.getItem("car-hud-worker") || "";
+    } catch {
     }
-    vinArmed = true;
-    $('tag-name').textContent = result.identity;
-    $('tag-data').textContent = result.power || 'VIN entered';
-    showFacts([['Vehicle', result.identity], ...result.rows,
-      ['Market value, mods, and history', 'Not verified by a VIN decode']]);
-    $('details').open = true;
-    lookup.textContent = 'VIN decoded. Verify it belongs to the car, then tap a detail to tag it.';
-  } catch {
-    if (version === lookupVersion) lookup.textContent = 'Lookup unavailable. Try again or check NHTSA directly.';
-  } finally {
-    clearTimeout(deadline);
-    if (version === lookupVersion) decode.disabled = false;
+    el("setup").addEventListener("click", () => openPanel("live-setup"));
+    function select(mode, label, note) {
+      scanner2.setMode(mode);
+      el("access").value = "";
+      text("mode", label);
+      text("vision-status", note);
+      status(note);
+      el("live-setup").open = false;
+      el("preview").scrollIntoView({ block: "center" });
+    }
+    el("enable-vision").addEventListener("click", () => {
+      try {
+        const mode = endpoint(el("worker").value, el("access").value.trim());
+        try {
+          localStorage.setItem("car-hud-worker", mode.origin);
+        } catch {
+        }
+        select(mode, "Live ID", "Tap one car to send a single crop.");
+      } catch {
+        text("vision-status", "Use your HTTPS workers.dev URL and HUD code of 24–256 characters.");
+      }
+    });
+    el("demo-vision").addEventListener("click", () => {
+      el("hands-free").checked = false;
+      select({ demo: true }, "Simulation", "Simulated labels only. No camera uploads.");
+    });
+    el("disable-vision").addEventListener("click", () => {
+      el("hands-free").checked = false;
+      select(null, "Local only", "Live ID off. Local tracking only.");
+    });
+    el("shape-test").addEventListener("change", scanner2.settingsChanged);
+    el("hands-free").addEventListener("change", scanner2.settingsChanged);
+    el("one-scan").addEventListener("click", scanner2.toggleArm);
+    el("live-setup").addEventListener("toggle", () => {
+      if (el("live-setup").open) scanner2.disarm();
+    });
   }
-});
-// The tracker sets the position. The optional recognizer only sets label text.
-const visionStatus = $('vision-status');
-try { $('worker').value = localStorage.getItem('car-hud-worker') || ''; } catch {}
-let vision = null, generation = 0, controller, spent = 0;
-let vinArmed = false, vinBound = false;
-function cancelVisionRequest() {
-  generation++;
-  if (controller) {
-    controller.abort();
-    $('scan-result').textContent = 'Scan canceled';
-    $('scan-note').textContent = 'A new selection or camera setting replaced this scan.';
+
+  // src/app/vin.mjs
+  function profile(row) {
+    if (String(row?.ErrorCode ?? "").trim() !== "0" || !/^\d{4}$/.test(String(row.ModelYear))) return null;
+    const car = identity({ make: row.Make, model: row.Model });
+    const years = yearSpan({ year_from: Number(row.ModelYear), year_to: Number(row.ModelYear) });
+    return car && years ? { ...car, years, source: "vin" } : null;
   }
-  controller = null;
-}
-function blankIdentity() {
-  $('tag-name').textContent = 'Vehicle not identified';
-  $('tag-data').textContent = vision ? 'Ready for ID' : 'Tracking only';
-  showFacts([['', 'No identity attached.']]);
-}
-function resetVisionTarget(usePendingVin = true) {
-  cancelVisionRequest();
-  vinBound = usePendingVin && vinArmed;
-  vinArmed = false;
-  if (!vinBound) blankIdentity();
-}
-$('enable-vision').addEventListener('click', () => {
-  try {
-    const url = new URL($('worker').value.trim());
-    const code = $('access').value.trim();
-    if (url.protocol !== 'https:' || !url.hostname.endsWith('.workers.dev') ||
-        url.username || url.password || url.search || url.hash || url.port ||
-        (url.pathname !== '/' && url.pathname !== '/identify') || code.length < 24)
-      throw Error('setup');
-    resetVisionTarget(false);
-    target = null; hud.hidden = true;
-    vision = {endpoint:url.origin+'/identify',code};
-    try { localStorage.setItem('car-hud-worker',url.origin); } catch {}
-    $('access').value = '';
-    visionStatus.textContent = 'Live ID on. Tap a car to allow a frame check.';
-    $('quick-id').textContent='Live ID ready · tap a car';
-    $('live-setup').open=false;
-  } catch {
-    visionStatus.textContent = 'Enter your HTTPS workers.dev URL and access code (24+ characters).';
+  function createVin(scanner2) {
+    let request = null, decoded = null;
+    const report = (message) => text("lookup-status", message);
+    function clear() {
+      request?.abort();
+      request = decoded = null;
+      el("decode").disabled = false;
+      el("vin-use").hidden = true;
+      el("facts").replaceChildren();
+      scanner2.cancelVin();
+      report("");
+    }
+    el("vin").addEventListener("input", clear);
+    el("vin-clear").addEventListener("click", () => {
+      clear();
+      el("vin").value = "";
+    });
+    el("vin-use").addEventListener("click", () => {
+      if (!decoded) return;
+      if (!scanner2.armVin(decoded)) {
+        report("Start the camera and wait for local detection first.");
+        return;
+      }
+      el("vin-use").hidden = true;
+      el("vin-panel").open = false;
+      el("preview").scrollIntoView({ block: "center" });
+    });
+    el("vin-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      clear();
+      const vin2 = el("vin").value.toUpperCase().replace(/[\s-]+/g, "");
+      if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin2)) {
+        report("Check all 17 characters. I, O and Q are excluded.");
+        return;
+      }
+      const ctrl = request = new AbortController(), timer = setTimeout(() => ctrl.abort(), 12e3);
+      el("decode").disabled = true;
+      report("Checking the VIN you entered…");
+      try {
+        const res = await fetch(
+          "https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValues/" + encodeURIComponent(vin2) + "?format=json",
+          { signal: ctrl.signal, credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", redirect: "error" }
+        );
+        if (!res.ok) throw Error();
+        const row = (await res.json()).Results?.[0];
+        if (request !== ctrl || ctrl.signal.aborted) return;
+        decoded = profile(row);
+        if (!decoded) {
+          report("No clean decode. Check the entered VIN.");
+          return;
+        }
+        report([yearText(decoded.years), decoded.make, decoded.model].join(" ") + " · NHTSA vPIC, entered VIN only.");
+        for (const [label, key2] of [
+          ["Trim", "Trim"],
+          ["Body", "BodyClass"],
+          ["Output (hp)", "EngineHP"],
+          ["Fuel", "FuelTypePrimary"],
+          ["Drive", "DriveType"],
+          ["Transmission", "TransmissionStyle"]
+        ]) {
+          const value = String(row[key2] ?? "").trim();
+          if (!value || /^(0|not applicable|unknown|n\/a|not reported)$/i.test(value)) continue;
+          const li = document.createElement("li");
+          li.textContent = label + " · " + value.slice(0, 85);
+          el("facts").append(li);
+        }
+        el("vin-use").hidden = false;
+      } catch {
+        if (request === ctrl) report("VIN lookup unavailable. No label assigned.");
+      } finally {
+        clearTimeout(timer);
+        if (request === ctrl) {
+          request = null;
+          el("decode").disabled = false;
+        }
+      }
+    });
+    return { clear() {
+      clear();
+      el("vin").value = "";
+    } };
   }
-});
-$('demo-vision').addEventListener('click', () => {
-  resetVisionTarget(false);
-  target = null; hud.hidden = true;
-  vision = {demo:true};
-  visionStatus.textContent = 'Simulation only. Nothing is sent. Tap a car to try the flow.';
-});
-$('disable-vision').addEventListener('click', () => {
-  const keepVin = vinBound || vinArmed;
-  vision = null;
-  cancelVisionRequest();
-  if (!keepVin) blankIdentity();
-  visionStatus.textContent = 'Live ID off. Tracking and VIN lookup still work.';
-  $('quick-id').textContent='Live ID off';
-});
-function cropForID(p) {
-  const w = video.videoWidth, h = video.videoHeight, ratio = W/H;
-  if (!w || !h) return null;
-  const visibleW = Math.min(w,h*ratio), visibleH = visibleW/ratio;
-  const viewLeft = (w-visibleW)/2, viewTop = (h-visibleH)/2;
-  const b=p.box;
-  const cw = visibleW*(b?clamp(b.w*1.30/W,0.44,1):0.94);
-  const ch = visibleH*(b?clamp(b.h*1.50/H,0.36,1):0.91);
-  const cx=b?b.x+b.w/2:p.x, cy=b?b.y+b.h/2:p.y;
-  const x=clamp(viewLeft+cx/W*visibleW-cw/2,viewLeft,viewLeft+visibleW-cw);
-  const y=clamp(viewTop+cy/H*visibleH-ch/2,viewTop,viewTop+visibleH-ch);
-  const c=document.createElement('canvas'), scale=Math.min(1,768/Math.max(cw,ch));
-  c.width = Math.round(cw*scale); c.height = Math.round(ch*scale);
-  c.getContext('2d').drawImage(video,x,y,cw,ch,0,0,c.width,c.height);
-  const jpeg=c.toDataURL('image/jpeg',0.69);
-  return jpeg.length>270000?c.toDataURL('image/jpeg',0.52):jpeg;
-}
-function hold(ms,signal) {
-  return new Promise((resolve,reject)=>{
-    const t=setTimeout(()=>{signal.removeEventListener('abort',stopWait);resolve();},ms);
-    function stopWait(){clearTimeout(t);reject(Error('cancelled'));}
-    if (signal.aborted) stopWait();
-    else signal.addEventListener('abort',stopWait,{once:true});
+
+  // src/app/main.mjs
+  var scanner = createScanner();
+  var camera = createCamera(scanner);
+  var vin = createVin(scanner);
+  createControls(scanner);
+  window.addEventListener("pagehide", () => {
+    camera.shutdown();
+    vin.clear();
+    scanner.clear();
+    el("hands-free").checked = false;
+    el("access").value = "";
+    text("mode", "Local only");
+    text("vision-status", "Live ID off. No camera uploads.");
   });
-}
-function showScan(result,note,image) {
-  $('last-scan').hidden = false;
-  $('quick-id').textContent=result;
-  $('scan-result').textContent = result;
-  $('scan-note').textContent = note || '';
-  if (image !== undefined) {
-    $('scan-preview').open = false;
-    $('scan-preview').hidden = !image;
-    if (image) $('scan-image').src = image;
-    else $('scan-image').removeAttribute('src');
-  }
-}
-$('clear-scan').addEventListener('click',()=>{
-  cancelVisionRequest();
-  if (target && !vinBound) blankIdentity();
-  $('last-scan').hidden = true;
-  $('quick-id').textContent=vision?'Live ID ready · tap a car':'Live ID off';
-  $('scan-preview').hidden = true;
-  $('scan-image').removeAttribute('src');
-});
-async function identifyTarget(point, anchor, epoch=generation) {
-  if (!vision || vinBound || epoch!==generation) return;
-  const mode = vision, pinned = () => anchor && target===anchor && !vinBound;
-  if (!mode.demo && spent>=12) {
-    visionStatus.textContent = 'Test limit reached: 12 requests in this tab.';
-    showScan('Test limit reached','No frame sent. The tracker still works.',null);
-    if (pinned()) $('tag-data').textContent = 'Test limit reached';
-    return;
-  }
-  const ctrl = controller = new AbortController();
-  let stage = 'capture', deadline;
-  if (pinned()) $('tag-data').textContent = 'Identifying…';
-  try {
-    let data;
-    if (mode.demo) {
-      showScan('Simulating identification…','Nothing was sent.',null);
-      await hold(550,ctrl.signal);
-      data = {outcome:'likely',make:'Demo',model:'Sedan',year_from:null,year_to:null};
-    } else {
-      const image = cropForID(point);
-      if (!image || image.length>270000) throw Error('Could not capture a small JPEG.');
-      stage = 'connection';
-      visionStatus.textContent = 'Contacting Worker…';
-      showScan('Contacting Worker…',point.box?'Crop: vehicle outline.':'Crop: wider camera view (no vehicle lock).',image);
-      deadline = setTimeout(()=>ctrl.abort(),19000);
-      spent++;
-      const res = await fetch(mode.endpoint,{method:'POST',credentials:'omit',signal:ctrl.signal,
-        headers:{'Content-Type':'application/json','Authorization':'Bearer '+mode.code},
-        body:JSON.stringify({image})});
-      stage = 'response';
-      data = await res.json();
-      if (!res.ok) throw Error(data?.error || 'Worker returned HTTP '+res.status+'.');
-      if (!data || !['likely','uncertain','no_target'].includes(data.outcome))
-        throw Error('The Worker did not return a valid identification result.');
-    }
-    if (epoch!==generation) return;
-    if (data.outcome==='likely' && isKnownName(data.make) && isKnownName(data.model)) {
-      const label = data.make.trim()+' '+data.model.trim();
-      const years = Number.isInteger(data.year_from) && Number.isInteger(data.year_to) ?
-        (data.year_from===data.year_to ? String(data.year_from) : data.year_from+'–'+data.year_to) : 'Year unverified';
-      const source = mode.demo ? 'Simulated only · no frame sent.' : 'Worker responded · visual guess, not VIN-verified.';
-      const clues = Array.isArray(data.clues) ? data.clues.filter(x=>typeof x==='string').slice(0,3) : [];
-      showScan(label,source+(mode.demo?'':' '+years+(clues.length?' · '+clues.join(' · '):'')+
-        (point.box?' · Vehicle outline crop.':' · Wider view; no vehicle lock at tap.')));
-      if (pinned()) {
-        $('tag-name').textContent = label;
-        $('tag-data').textContent = mode.demo ? 'SIMULATED · NOT AN ID' : 'Likely · '+years;
-        showFacts([['Identity',source],['Likely vehicle',label],['Years',years],
-          ...clues.map(x=>['Visible clue',x]),['Exact specs and value','Not established from this frame']]);
-      }
-      visionStatus.textContent = source;
-    } else {
-      const hint=typeof data.next_view==='string' && data.next_view.trim() ?
-        data.next_view.slice(0,125) : 'Try a clearer front three-quarter or rear view.';
-      showScan('Couldn’t identify',data.reason==='format_mismatch' ?
-        'Worker responded, but the model reply was not readable. This is not a tracking failure.' :
-        'Worker responded without a reliable match. '+hint+
-        (point.box?' Vehicle outline crop.':' Wider view; no vehicle lock at tap.'));
-      if (pinned()) {
-        $('tag-name').textContent = 'Uncertain';
-        $('tag-data').textContent = 'Better view needed';
-      }
-      visionStatus.textContent = 'Worker responded, but could not identify the vehicle.';
-    }
-  } catch (err) {
-    if (epoch===generation) {
-      const label = ctrl.signal.aborted ? 'Connection timed out' : stage==='capture' ?
-        'Frame not captured' : stage==='response' ? 'Worker error' : 'Connection error';
-      const why = ctrl.signal.aborted ? 'No reply before the timeout.' : cleanMessage(err.message);
-      showScan(label,why,stage==='capture'?null:undefined);
-      if (pinned()) $('tag-data').textContent = label;
-      visionStatus.textContent = label+'. '+why;
-    }
-  } finally {
-    clearTimeout(deadline);
-    if (controller===ctrl) controller=null;
-  }
-}
-const isKnownName = s => typeof s==='string' && !!s.trim() &&
-  !/^(undefined|unknown|unidentified|vehicle|car|null|none|n\/?a|not (known|sure|available|identified)|unknown vehicle|undefined vehicle)$/i.test(s.trim());
-const cleanMessage = s => s && s!=='Failed to fetch' ?
-  String(s).slice(0,140) : 'Could not reach your recognizer. Check its URL and setup.';
-window.addEventListener('pagehide', () => {
-  stop();
-  pending?.abort();
-  if (frameURL) URL.revokeObjectURL(frameURL);
-  $('scan-image').removeAttribute('src');
-  $('last-scan').hidden = true;
-});
+})();
 </script>
 </body>
 </html>
-
