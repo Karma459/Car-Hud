@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1014">
 <meta name="referrer" content="no-referrer">
-<title>Car HUD · 0.10.0-lab.1</title>
+<title>Car HUD · 0.11.0-lab.1</title>
 <style>
 * {box-sizing: border-box}
 :root {
@@ -51,6 +51,11 @@ button:focus-visible,summary:focus-visible,input:focus-visible {outline:2px soli
 #intro svg {color:var(--accent)}
 #intro strong {font-size:18px}
 #intro span {font-size:14px; color:var(--dim)}
+#checking-guide {
+  position:absolute; pointer-events:none; width:18px; height:18px;
+  border:2px dashed #ebf2f7; border-radius:50%; transform:translate(-50%,-50%);
+  box-shadow:0 0 0 2px #0c101475;
+}
 #hud {position:absolute; inset:0; pointer-events:none}
 #anchor,#leader,#tag,#release,#armed,#aim-reticle {position:absolute}
 #tag,#release,#armed {background:rgba(11,17,22,.94); border:1px solid #ffffff35; border-radius:9px}
@@ -99,6 +104,75 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
   #scene {display:grid; grid-template-columns: min(38%,calc((100svh - 72px)*.8)) 1fr; gap:4px 15px; align-items:center}
   #screen {grid-row:1 / 4; width:100%}
 }
+
+/* The compact label is also the handle for a parked-car field card. */
+#tag {
+  pointer-events:auto; touch-action:manipulation; text-align:left; color:var(--ink);
+  background:rgba(10,17,23,.96); padding:8px 25px 8px 11px; border-radius:10px;
+  min-height:48px; max-width:min(203px,68%); box-shadow:0 4px 12px #03080b3b;
+}
+#tag strong {font-size:15px; font-weight:670; letter-spacing:-.32px}
+#tag span {font-size:12px; font-weight:500}
+.tag-open {position:absolute; right:7px; top:calc(50% - 7px); color:var(--accent)}
+#tag[data-kind="visual"],#tag[data-kind="vin"] {border-left-color:var(--mint)}
+#tag[data-kind="visual"] .tag-open,#tag[data-kind="vin"] .tag-open {color:var(--mint)}
+#vehicle {
+  position:fixed; inset:auto 0 0; width:min(100%,520px); max-width:100%;
+  margin:auto auto 0; padding:0 16px max(12px,env(safe-area-inset-bottom));
+  background:#101920; color:var(--ink); border:1px solid #45515b; border-bottom:0;
+  border-radius:23px 23px 0 0; box-shadow:0 -14px 48px #0006;
+  max-height:88svh; overflow:hidden;
+}
+#vehicle[open] {display:flex; flex-direction:column}
+#vehicle::backdrop {background:#0205086e}
+#vehicle .vehicle-heading {padding-top:16px; margin-bottom:14px; align-items:center; justify-content:space-between}
+.vehicle-label {min-width:0}
+#vehicle-source {display:flex; gap:7px; align-items:center; font-size:11px; letter-spacing:1.1px; font-weight:700; color:var(--accent); text-transform:uppercase}
+#vehicle-source::before {content:""; width:6px; height:6px; border-radius:100%; background:currentColor}
+#vehicle[data-kind="visual"] #vehicle-source,#vehicle[data-kind="vin"] #vehicle-source {color:var(--mint)}
+#vehicle-title {margin:3px 0 0; font-size:clamp(21px,6.1vw,27px); line-height:1.18; letter-spacing:-.8px; overflow-wrap:anywhere}
+#vehicle-close {display:grid; place-items:center; width:44px; flex:0 0 44px; border-radius:50%; border-color:#ffffff13; background:#22303b}
+.vehicle-tabs {display:grid; grid-template-columns:1fr 1fr 1fr 1.1fr; padding:3px; gap:2px; background:#070e15; border-radius:13px}
+.vehicle-tabs button {border:none; background:none; padding:6px 2px; font-size:13px; color:var(--dim)}
+.vehicle-tabs button[aria-selected="true"] {color:#fff; background:#283a48; box-shadow:0 1px 4px #03080c80}
+#vehicle-page {position:relative; overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:12px 1px 6px; scrollbar-width:thin}
+#vehicle-page:focus-visible {outline:1px solid var(--accent); outline-offset:1px}
+#vehicle-page dl {margin:0 0 12px}
+#vehicle-page dl div {display:flex; align-items:baseline; gap:16px; justify-content:space-between; padding:10px 0; border-bottom:1px solid #ffffff15}
+#vehicle-page dd {text-align:right; font-weight:590; margin:0; overflow-wrap:anywhere}
+#vehicle-page dt {font-size:13px; flex-shrink:0; color:var(--dim)}
+#vehicle-page p {font-size:14px; margin:5px 0 10px; line-height:1.45}
+#vehicle-page h3 {font-size:17px; margin:4px 0 6px; letter-spacing:-.23px}
+#vehicle-page .car-money {color:var(--mint); font-size:24px; letter-spacing:-.7px; font-weight:640; font-variant-numeric:tabular-nums}
+.vehicle-actions {display:flex; align-items:center; gap:8px; padding-top:10px; border-top:1px solid var(--line)}
+.vehicle-actions button {flex:1; padding:8px 7px}
+#car-compare {text-align:left; flex:1.6; display:flex; justify-content:space-between; align-items:center; padding-inline:11px}
+#car-compare span {color:var(--accent); font-size:18px}
+.car-cues {display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0}
+.car-cues section {background:#1b2934; padding:11px; border-radius:12px; overflow-wrap:anywhere}
+.car-cues section:first-child {border-top:2px solid var(--accent)}
+.car-cues section:last-child {border-top:2px solid #7892a4}
+.car-cues b {font-size:14px; letter-spacing:-.2px}
+#vehicle-page .car-cues p {margin:7px 0; font-size:13px}
+#vehicle-page .option {display:flex; gap:10px; margin:5px 0; align-items:center; font-size:14px}
+#vehicle-page .fine {color:#a8b8c5; font-size:12px}
+#vehicle-page .car-emphasis {color:var(--mint)}
+@media (max-width:360px) {
+  #vehicle {padding-inline:10px}
+  .vehicle-tabs button, .vehicle-actions button {font-size:12px}
+  #car-compare {padding-inline:6px}
+  #tag strong {font-size:14px}
+}
+@media (max-height:480px) {
+  #vehicle {max-height:99svh}
+  #vehicle .vehicle-heading {padding-top:5px; margin-bottom:5px}
+  #vehicle-title {font-size:18px}
+}
+
+/* A stationary route to the same card is easier to reach during a hand pan. */
+#quick-id {text-align:left; padding:0; border:0; background:none; font-weight:630; overflow-wrap:anywhere; min-height:44px; margin:-6px 0}
+#quick-id:disabled {color:var(--dim); min-height:28px; margin:0}
+#quick-id:enabled::after {content:"  ›"; white-space:pre; color:var(--accent)}
 </style>
 </head>
 <body>
@@ -114,23 +188,25 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       <div id="intro">
         <svg width="76" height="64" viewBox="0 0 76 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6" aria-hidden="true"><path d="M2 16V3h13M61 3h13v13M2 48v13h13M61 61h13V48M12 45h52l-1-11-5-3-6-11H24l-6 11-5 3zM18 31h40M19 36l8 2m30-2-8 2M17 45v4h7v-4m28 0v4h7v-4"/></svg>
         <strong>Frame one parked car</strong>
-        <span>Tap the body to lock on.<br>Keep people and plates out of view.</span>
+        <span>Frame the whole car, then tap its body.<br>Keep people and plates out of view.</span>
       </div>
       <div id="aim-reticle" hidden aria-hidden="true"><span></span></div>
-      <div id="hud" hidden aria-hidden="true">
+      <div id="checking-guide" hidden aria-hidden="true"></div>
+      <div id="hud" hidden>
         <div id="anchor"></div><div id="leader"></div>
-        <div id="tag">
+        <button id="tag" type="button" aria-haspopup="dialog" aria-controls="vehicle" aria-expanded="false">
           <strong id="tag-name"></strong>
           <span id="tag-data"></span>
           <span id="tag-worth" hidden></span>
-        </div>
+          <svg class="tag-open" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg>
+        </button>
       </div>
       <button id="release" hidden type="button">Release</button>
       <span id="armed" hidden>Hold still for one scan</span>
     </div>
     <section id="readout" aria-label="Current target">
       <p id="status" role="status">Start the camera to track a car locally.</p>
-      <div class="result"><strong id="quick-id">No active tag</strong><span id="quick-year">Year unconfirmed</span></div>
+      <div class="result"><button id="quick-id" type="button" aria-haspopup="dialog" aria-controls="vehicle" aria-expanded="false" disabled>No active tag</button><span id="quick-year">Year unconfirmed</span></div>
       <div class="result"><span id="quick-worth">No asking range yet</span><button id="compare" type="button">Compare ads</button></div>
     </section>
     <div class="actions">
@@ -212,7 +288,29 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     <img id="saved-frame" alt="Saved camera view">
     <button id="frame-clear" type="button">Discard frame</button>
   </details>
-  <footer>HUD v0.10.0-lab.1 · Private lab</footer>
+  <dialog id="vehicle" aria-labelledby="vehicle-title">
+    <header class="vehicle-heading">
+      <div class="vehicle-label">
+        <span id="vehicle-source"></span>
+        <h2 id="vehicle-title"></h2>
+      </div>
+      <button id="vehicle-close" aria-label="Close vehicle details" type="button" autofocus>
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+      </button>
+    </header>
+    <div class="vehicle-tabs" role="tablist" aria-label="Vehicle categories">
+      <button id="tab-identity" type="button" role="tab" aria-controls="vehicle-page" aria-selected="true">Identity</button>
+      <button id="tab-specs" type="button" role="tab" aria-controls="vehicle-page" aria-selected="false" tabindex="-1">Specs</button>
+      <button id="tab-value" type="button" role="tab" aria-controls="vehicle-page" aria-selected="false" tabindex="-1">Value</button>
+      <button id="tab-evidence" type="button" role="tab" aria-controls="vehicle-page" aria-selected="false" tabindex="-1">Evidence</button>
+    </div>
+    <section id="vehicle-page" tabindex="0" role="tabpanel" aria-labelledby="tab-identity"></section>
+    <div class="vehicle-actions">
+      <button id="car-compare" type="button">Compare What Fits <span aria-hidden="true">›</span></button>
+      <button id="car-next" type="button" class="primary">Second view</button>
+    </div>
+  </dialog>
+  <footer>HUD v0.11.0-lab.1 · Private lab</footer>
 </main>
 <script>
 (() => {
@@ -347,10 +445,6 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     const confirmed = previous.proposal && proposal && previous.proposal.year_from === proposal.year_from && previous.proposal.year_to === proposal.year_to;
     return { ...first, views: 2, years: confirmed ? proposal : null };
   }
-  function candidateText(car) {
-    if (!car) return "";
-    return car.make + " " + car.model + (car.source === "camera" ? "?" : "");
-  }
 
   // src/app/frames.mjs
   function canvas(w, h) {
@@ -364,10 +458,10 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     const { x, y, w, h } = viewport(video.videoWidth, video.videoHeight);
     destination.getContext("2d").drawImage(video, x, y, w, h, 0, 0, destination.width, destination.height);
   }
-  function freeze(video, full = true) {
+  function freeze(video, full = true, detectorSide = 320) {
     if (!ready(video)) return null;
     const { w, h } = viewport(video.videoWidth, video.videoHeight);
-    const scale = Math.min(1, (full ? 1440 : 320) / Math.max(w, h));
+    const scale = Math.min(1, (full ? 1440 : detectorSide) / Math.max(w, h));
     const source = canvas(Math.round(w * scale), Math.round(h * scale));
     drawCover(source, video);
     return source;
@@ -402,6 +496,193 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       }
     }
     return null;
+  }
+
+  // src/app/detector-assets.mjs
+  var wasm = "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/";
+  var graph = "https://storage.googleapis.com/tfjs-models/savedmodel/ssdlite_mobilenet_v2/";
+  var DETECTOR_SCRIPTS = [
+    "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js",
+    wasm + "tf-backend-wasm.min.js",
+    "https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"
+  ];
+  var DETECTOR_FILES = /* @__PURE__ */ new Map([
+    [DETECTOR_SCRIPTS[2], "8875b8c1bb57723990c9d6506226e0e51cd21b8b6943eb53201086096de52df5"],
+    [graph + "group1-shard1of5", "0e7af0f713e98521252321f7f84892c31cefccccec3ac64c84e5065b75ed5646"],
+    [graph + "group1-shard2of5", "74cc6cfc2c4510c9cd81b8ad4cebf6f6a8f305119bb365ce0eb96276da38519a"],
+    [graph + "group1-shard3of5", "50383033f893eae136392a403e8f70ade5efd90867df5695c4ca5ac640e14f38"],
+    [graph + "group1-shard4of5", "d856dc534c780068bbf6c666ce1516df2c8433d87578aa31fcdf197de7058cc2"],
+    [graph + "group1-shard5of5", "3d356f1fb6dfca6af78c56db34d9326706d0196e303f9de6b04f236ca79ed309"],
+    [graph + "model.json", "3770b2528339b1e3340cb74360e1e40401816b009779aeb8d0cce3a4353ea3a9"],
+    [DETECTOR_SCRIPTS[1], "691bbec0ef8b5a7f17f212e9c5d85832030f90d030b46e99acb4dea1fb16f009"],
+    [DETECTOR_SCRIPTS[0], "300dfae273d20b4046f46a06d735688f03675a807561e9bcb5f664eb2f3d2831"],
+    [wasm + "tfjs-backend-wasm-simd.wasm", "77ebb28a6d34f371dbbf2086b7f2de8994acd8ea5a3cf1fa24d2c26c840cac7b"],
+    [wasm + "tfjs-backend-wasm-threaded-simd.wasm", "c052228d4bef185c27bbe59a9e029570c78bbb9f08b3cb46b597851650373de2"],
+    [wasm + "tfjs-backend-wasm.wasm", "70a5d516060464e5269f01c74bac1772d6b8ab6cb612acf16b5cdaf61f78d892"]
+  ]);
+
+  // src/app/detector-worker.mjs
+  async function assetBytes(url, signal) {
+    const hash = DETECTOR_FILES.get(url);
+    if (!hash) throw Error("Unrecognized detector asset");
+    const response = await fetch(url, {
+      credentials: "omit",
+      mode: "cors",
+      signal,
+      referrerPolicy: "no-referrer",
+      redirect: "error"
+    });
+    if (!response.ok) throw Error("Detector asset unavailable");
+    const bytes = await response.arrayBuffer();
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const actual = Array.from(new Uint8Array(digest), (v) => v.toString(16).padStart(2, "0")).join("");
+    if (actual !== hash) throw Error("Detector integrity check failed");
+    return bytes;
+  }
+  function localAssets() {
+    const files = /* @__PURE__ */ new Map();
+    let key2 = 0;
+    self.fetch = (resource, options) => {
+      const url = typeof resource === "string" ? resource : resource.url;
+      if ((options?.method || "GET") !== "GET") return Promise.reject(Error("Unexpected method"));
+      return new Promise((resolve, reject) => {
+        const id = ++key2;
+        files.set(id, { resolve, reject });
+        self.postMessage({ kind: "asset", id, url });
+      });
+    };
+    self.addEventListener("message", ({ data }) => {
+      if (data?.kind !== "asset") return;
+      const request = files.get(data.id);
+      files.delete(data.id);
+      if (request) request.resolve(new Response(data.bytes, {
+        status: 200,
+        headers: { "Content-Type": data.type }
+      }));
+    });
+  }
+  function detectorThread() {
+    let model;
+    async function infer({ pixels, width, height }) {
+      if (width * height * 4 !== pixels.length || width > 320 || height > 400) throw Error("Bad frame");
+      const rgb = new Int32Array(width * height * 3);
+      for (let s = 0, t = 0; s < pixels.length; s += 4) {
+        rgb[t++] = pixels[s];
+        rgb[t++] = pixels[s + 1];
+        rgb[t++] = pixels[s + 2];
+      }
+      const input = self.tf.tensor3d(rgb, [height, width, 3], "int32");
+      try {
+        return await model.detect(input, 20, 0.32);
+      } finally {
+        input.dispose();
+      }
+    }
+    self.addEventListener("message", async ({ data }) => {
+      const { kind, id } = data;
+      if (kind === "asset") return;
+      try {
+        if (kind === "initialize") {
+          const tf = self.tf;
+          tf.wasm.setWasmPaths(data.wasm);
+          tf.wasm.setThreadsCount(1);
+          if (!await tf.setBackend("wasm")) throw Error("WASM unavailable");
+          await tf.ready();
+          model = await self.cocoSsd.load({ base: "lite_mobilenet_v2" });
+          await infer({ width: 320, height: 400, pixels: new Uint8ClampedArray(320 * 400 * 4) });
+          self.postMessage({ kind: "ready", id });
+        } else if (kind === "frame" && model) {
+          const items = await infer(data);
+          self.postMessage({ kind: "boxes", id, items });
+        }
+      } catch {
+        self.postMessage({ kind: "error", id });
+      }
+    });
+  }
+  async function startDetectorWorker() {
+    const controller = new AbortController();
+    const signal = controller.signal;
+    let worker, blob, open = true, pending = null, key2 = 0, timer;
+    function close(error = Error("Local detector stopped")) {
+      if (!open) return;
+      open = false;
+      controller.abort();
+      clearTimeout(timer);
+      worker?.terminate();
+      if (blob) URL.revokeObjectURL(blob);
+      if (pending) pending.reject(error);
+      pending = null;
+    }
+    function ask(data, transfer, limit) {
+      if (!open || pending) return Promise.reject(Error("Detector unavailable"));
+      return new Promise((resolve, reject) => {
+        const id = ++key2;
+        pending = { id, kind: data.kind, resolve, reject };
+        clearTimeout(timer);
+        timer = setTimeout(() => close(Error("Detector timed out")), limit);
+        try {
+          worker.postMessage({ ...data, id }, transfer);
+        } catch {
+          close();
+        }
+      });
+    }
+    timer = setTimeout(() => close(Error("Detector files timed out")), 22e3);
+    try {
+      const scripts = await Promise.all(DETECTOR_SCRIPTS.map((url) => assetBytes(url, signal)));
+      if (!open) throw Error("Startup canceled");
+      const code = [
+        "(" + localAssets.toString() + ")();\n",
+        ...scripts.flatMap((body) => [body, "\n;\n"]),
+        "(" + detectorThread.toString() + ")();\n"
+      ];
+      blob = URL.createObjectURL(new Blob(code, { type: "text/javascript" }));
+      worker = new Worker(blob, { name: "Car HUD local detector" });
+      worker.onerror = (e) => {
+        e.preventDefault();
+        close(Error("Detector worker unavailable"));
+      };
+      worker.onmessageerror = () => close();
+      worker.onmessage = async ({ data }) => {
+        if (!pending || !open) return;
+        if (data.kind === "asset") {
+          if (pending.kind !== "initialize" || typeof data.url !== "string" || DETECTOR_SCRIPTS.includes(data.url)) return close();
+          try {
+            const bytes = await assetBytes(data.url, signal);
+            if (!open || pending?.kind !== "initialize") return;
+            const type = data.url.endsWith(".wasm") ? "application/wasm" : data.url.endsWith(".json") ? "application/json" : "application/octet-stream";
+            worker.postMessage({ kind: "asset", id: data.id, bytes, type }, [bytes]);
+          } catch (err) {
+            close(err);
+          }
+          return;
+        }
+        if (data.id !== pending.id || (pending.kind === "initialize" ? data.kind !== "ready" : data.kind !== "boxes" || !Array.isArray(data.items))) return close();
+        clearTimeout(timer);
+        const done = pending;
+        pending = null;
+        done.resolve(data.items);
+      };
+      await ask({ kind: "initialize", wasm: "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs-backend-wasm@4.22.0/dist/" }, [], 45e3);
+      URL.revokeObjectURL(blob);
+      blob = null;
+      return {
+        background: true,
+        get closed() {
+          return !open;
+        },
+        dispose: () => close(),
+        detect(canvas2) {
+          const { width, height } = canvas2;
+          const pixels = canvas2.getContext("2d").getImageData(0, 0, width, height).data;
+          return ask({ kind: "frame", pixels, width, height }, [pixels.buffer], 1e3);
+        }
+      };
+    } catch (err) {
+      close();
+      throw err;
+    }
   }
 
   // src/app/detector.mjs
@@ -460,6 +741,16 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
   }
   function loadDetector() {
     if (!loading) loading = (async () => {
+      if (!window.tf && window.Worker && window.WebAssembly && window.crypto?.subtle) {
+        try {
+          const model2 = await startDetectorWorker();
+          document.documentElement.dataset.detector = "worker-wasm";
+          return model2;
+        } catch (error) {
+          if (error.message === "Detector integrity check failed") throw error;
+          document.documentElement.dataset.detector = "foreground";
+        }
+      }
       if (!window.tf) await script(
         "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js",
         "vE8hbVJ4lezako5rlvE7bY0BVzWlFhZncPlckrqNwcUQpVtgbENTgZ8TBbnPjZre"
@@ -470,6 +761,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
         "7qLdgfEQyO9ZQi9ArRHigK+IBto4XPk468jAqc+fnsXaZIcMAhQeLwzggRK7aESl"
       );
       const model = await deadline(window.cocoSsd.load({ base: "lite_mobilenet_v2" }), 45e3);
+      document.documentElement.dataset.detector = "foreground-" + (window.tf.getBackend?.() || "local");
       try {
         return await warmDetector(model);
       } catch (error) {
@@ -483,19 +775,173 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     return loading;
   }
   async function detect(model, source, full, valid) {
-    let expired = false;
+    let expired2 = false;
     const task = queue.then(async () => {
-      if (expired || !valid()) return null;
+      if (expired2 || !valid()) return null;
       const canvas2 = forDetector(source, full);
       const detections = await model.detect(canvas2, 20, 0.32);
-      return valid() && !expired ? detectionBoxes(detections, canvas2.width, canvas2.height, 0.32) : null;
+      return valid() && !expired2 ? detectionBoxes(detections, canvas2.width, canvas2.height, 0.32) : null;
     });
     queue = task.catch(() => null);
     try {
       return await deadline(task, full ? 1200 : 1050);
     } finally {
-      expired = true;
+      expired2 = true;
+      if (model.closed) loading = null;
     }
+  }
+
+  // src/app/visual-id.mjs
+  var evidenceTypes = /* @__PURE__ */ new Set([
+    "Body profile",
+    "Window or roof shape",
+    "Lamp shape",
+    "Grille or bumper shape",
+    "Body panels"
+  ]);
+  var makes = "Acura|Alfa Romeo|Alpine|Aston Martin|Audi|Bentley|BMW|Bugatti|Buick|BYD|Cadillac|Chevrolet|Chrysler|Citroën|Cupra|Dacia|Daewoo|Dodge|Ferrari|Fiat|Fisker|Ford|Freightliner|Genesis|Geo|GMC|Honda|HUMMER|Hyundai|INFINITI|Isuzu|Jaguar|Jeep|Kia|Koenigsegg|Lamborghini|Lancia|Land Rover|Lexus|Lincoln|Lotus|Lucid|Maserati|Maybach|Mazda|McLaren|Mercedes-Benz|Mercury|MINI|Mitsubishi|Nissan|Oldsmobile|Opel|Pagani|Peugeot|Plymouth|Polestar|Pontiac|Porsche|Ram|Renault|Rivian|Rolls-Royce|Saab|Saturn|Scion|SEAT|Škoda|smart|Subaru|Suzuki|Tesla|Toyota|Volkswagen|Volvo".split("|");
+  var names = new Map(makes.map((m) => [key(m), m]));
+  for (const [a, b] of [["chevy", "Chevrolet"], ["vw", "Volkswagen"], ["mercedes", "Mercedes-Benz"], ["benz", "Mercedes-Benz"], ["skoda", "Škoda"], ["citroen", "Citroën"]]) names.set(a, b);
+  function cameraName(value) {
+    const raw = identity(value);
+    if (!raw) return null;
+    const make = names.get(key(raw.make));
+    if (!make) return null;
+    let model = raw.model;
+    for (const prefix of [make, raw.make]) {
+      if (model.toLowerCase().startsWith(prefix.toLowerCase() + " ")) model = model.slice(prefix.length + 1);
+    }
+    if (make === "BMW") {
+      const family = model.match(/^([1-8])(?:[ -]?series(?: (?:sedan|touring|coupe|gran turismo))?|(?:16|18|20|23|25|28|30|32|35|40|45|50|60)[ide](?: xdrive)?)$/i);
+      if (family) model = family[1] + " Series";
+      if (/^([1-8]|series)$/i.test(model)) return null;
+    }
+    if (make === "Honda" && /^civic(?: (?:si|type r|ex|lx|sport|touring))?$/i.test(model)) model = "Civic";
+    if (make === "Ford" && /^f[ -]?(150|250|350)(?: (?:xl|xlt|lariat|raptor))?$/i.test(model))
+      model = "F-" + model.match(/\d{3}/)[0];
+    if (make === "Ford" && /^ranger(?: (?:xl|xlt|lariat|raptor))?$/i.test(model)) model = "Ranger";
+    if (make === "Tesla" && /^model [3sxy](?: (?:long range|performance))?$/i.test(model)) model = "Model " + model[6].toUpperCase();
+    if (/^(?:model|series|family|unknown|unidentified|brand|auto|compact|crossover|sedan|coupe|pickup|van|wagon|truck|sports car|hatchback|suv)\b/i.test(model) && !/^model [3sxy]$/i.test(model)) return null;
+    if (/\b(?:possibly|with|either|awd|fwd|rwd|hp|trim|modified|aftermarket|body kit|sport package)\b|\s[+/]\s|\(|\)/i.test(model)) return null;
+    return identity({ make, model });
+  }
+  function cameraEvidence(previous, observation, shape = false) {
+    if (previous && (previous.source !== "camera" || previous.views !== 1)) return null;
+    const name = cameraName(observation);
+    if (!name || observation?.outcome !== "likely") return null;
+    const clues = Array.isArray(observation.clues) ? [...new Set(observation.clues.filter((c) => evidenceTypes.has(c)))].slice(0, 3) : [];
+    if (!clues.length) return null;
+    const prior = previous?.source === "camera" ? previous : null;
+    const record = compareViews(prior, { ...observation, ...name });
+    if (!record) return null;
+    return { ...record, observations: [...prior?.observations || [], { clues, shape }], checks: [] };
+  }
+  function conflictPair(previous, result) {
+    const proposal = cameraEvidence(null, result);
+    return previous?.source === "camera" && proposal && !sameFamily(previous, proposal) ? [identity(previous), identity(proposal)] : null;
+  }
+  var fullName = (car) => car.make + " " + car.model;
+  var comparisons = [
+    {
+      names: ["BMW 3 Series", "BMW 4 Series"],
+      title: ["3 Series sedan", "4 Series Gran Coupé"],
+      scope: "Compare four-door shapes only. Other BMW sedans and the 3 Series GT can also look similar.",
+      angle: "Use a side view, then a rear three-quarter view. Follow the window surrounds and the rear opening.",
+      features: [
+        ["A fixed frame around the side door glass", "Frameless side door glass"],
+        ["A separate trunk below a fixed rear window", "A liftgate seam around the rear glass"]
+      ]
+    },
+    {
+      names: ["Tesla Model 3", "Tesla Model Y"],
+      title: ["Model 3 sedan", "Model Y crossover"],
+      scope: "Check the rear opening and silhouette together. Stance alone is weak evidence.",
+      angle: "From the rear corner, trace the trunk seam. Then compare the roof height from the side.",
+      features: [
+        ["A separate trunk below the fixed rear glass", "A liftgate that includes the rear glass"],
+        ["A low sedan profile and short rear deck", "A taller crossover cabin and raised tail"]
+      ]
+    },
+    {
+      names: ["Volkswagen Golf", "Volkswagen Jetta"],
+      title: ["Golf hatchback", "Jetta sedan"],
+      scope: "This comparison excludes wagons and other body styles.",
+      angle: "View the back corner and then the side. Compare where the roof ends and how the cargo area opens.",
+      features: [
+        ["Nearly upright hatch with the glass inside it", "Separate trunk below a fixed rear window"],
+        ["Roof extends nearly to the rear edge", "Rear deck extends beyond the cabin"]
+      ]
+    },
+    {
+      names: ["Honda CR-V", "Toyota RAV4"],
+      title: ["CR-V", "RAV4"],
+      scope: "Typical North American 2019–2022 shapes. Use as an angle guide only.",
+      angle: "Look at the rear pillars and wheel openings from the rear corner.",
+      features: [
+        ["Tall lamps climbing the rear pillars", "Lamps extending mostly across the tailgate"],
+        ["Rounder wheel openings", "Angular wheel openings"]
+      ],
+      guideOnly: true
+    },
+    {
+      names: ["Ford Ranger", "Ford F-150"],
+      title: ["Ranger", "F-150"],
+      scope: "Compare North American 2019–2023 pickups. Body and cab styles vary.",
+      angle: "Show the cab and bed in one side view. Check the front window sill at the mirror and the width of the grille from the front corner.",
+      features: [
+        ["A relatively level front window sill", "A pronounced step down at the mirror"],
+        ["A narrower-looking front end", "A broad, tall grille and hood"]
+      ],
+      guideOnly: true
+    },
+    {
+      names: ["Honda Civic", "Honda Accord"],
+      title: ["Civic hatchback", "Accord sedan"],
+      scope: "Recent US models. A sedan shape alone cannot separate a Civic sedan from an Accord.",
+      angle: "View the rear opening and roof together. A hatch can rule out the recent US Accord sedan.",
+      features: [["Hatch seam around the glass", "Separate trunk below the glass"]],
+      guideOnly: true
+    }
+  ];
+  function guideFor(car) {
+    if (!car) return null;
+    const guide = comparisons.find((g) => g.names.some((n) => key(n) === key(fullName(car))));
+    if (!guide) return null;
+    const index = guide.names.findIndex((n) => key(n) === key(fullName(car)));
+    const order = (pair) => [pair[index], pair[1 - index]];
+    return { ...guide, names: order(guide.names), title: order(guide.title), features: guide.features.map(order) };
+  }
+  function complementary(car) {
+    if (car?.source !== "camera" || car.views !== 2 || car.observations?.length !== 2) return false;
+    const [a, b] = car.observations;
+    return a.clues.length > 0 && b.clues.some((c) => !a.clues.includes(c));
+  }
+  function evidenceState(car) {
+    if (!car) return "unknown";
+    if (car.source === "vin") return "vin";
+    if (car.source === "demo") return "example";
+    if (car.source !== "camera" || !car.observations?.[0]?.clues?.length) return "unknown";
+    const guide = guideFor(car);
+    if (guide && !guide.guideOnly && complementary(car) && guide.features.every((_, i) => car.checks?.includes(i))) return "visual";
+    return "tentative";
+  }
+  function labelFor(car) {
+    const state2 = evidenceState(car);
+    if (state2 === "unknown") return "Unidentified";
+    return fullName(car) + (state2 === "tentative" ? "?" : "");
+  }
+  function evidenceLabel(car) {
+    return {
+      unknown: "Unidentified",
+      example: "Simulation only",
+      tentative: "Visual guess",
+      visual: "Visual match",
+      vin: "Entered VIN"
+    }[evidenceState(car)];
+  }
+  function modelYear(car) {
+    if (!car?.years) return "Year unconfirmed";
+    return yearText(car.years) + (car.source === "vin" ? " · entered VIN" : "?");
   }
 
   // src/shared/price.mjs
@@ -576,7 +1022,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     el(id).open = true;
     el(id).scrollIntoView({ block: "start" });
   }
-  function placeTag(box, width, height, tw, th) {
+  function placeTag(box, width, height, tw, th, previous) {
     const inset = 7, gap = 14;
     const left = box.x * width / W, top = box.y * height / H;
     const right = (box.x + box.w) * width / W, bottom = (box.y + box.h) * height / H;
@@ -587,16 +1033,25 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       { room: top - th, x: cx - tw / 2, y: top - gap - th, ax: cx, ay: top + (bottom - top) * 0.21 },
       { room: height - bottom - th - 45, x: cx - tw / 2, y: bottom + gap, ax: cx, ay: bottom - (bottom - top) * 0.25 }
     ];
-    const fit = rooms.find((r) => r.room >= gap + inset) || rooms.sort((a, b) => b.room - a.room)[0];
+    const last = rooms[previous];
+    const fit = last?.room >= gap + inset - 6 ? last : rooms.find((r, i) => r.room >= gap + inset + (i < 2 ? 20 : 0)) || rooms.reduce((a, b) => a.room >= b.room ? a : b);
     const x = clamp(fit.x, inset, Math.max(inset, width - tw - inset));
     const y = clamp(fit.y, inset, Math.max(inset, height - th - inset - 48));
     const ax = fit.ax, ay = fit.ay;
-    return { x, y, ax, ay, dx: clamp(ax, x, x + tw) - ax, dy: clamp(ay, y, y + th) - ay };
+    return { x, y, ax, ay, slot: rooms.indexOf(fit), dx: clamp(ax, x, x + tw) - ax, dy: clamp(ay, y, y + th) - ay };
   }
-  function draw(box) {
+  function showGuide(box) {
+    const guide = el("checking-guide");
+    guide.style.left = (box.x + box.w / 2) * 100 / W + "%";
+    guide.style.top = (box.y + box.h / 2) * 100 / H + "%";
+    guide.hidden = false;
+    el("release").hidden = false;
+  }
+  function draw(box, previous) {
+    el("checking-guide").hidden = true;
     const hud = el("hud"), tag = el("tag"), video = el("preview");
     hud.hidden = false;
-    const p = placeTag(box, video.clientWidth, video.clientHeight, tag.offsetWidth, tag.offsetHeight);
+    const p = placeTag(box, video.clientWidth, video.clientHeight, tag.offsetWidth, tag.offsetHeight, previous);
     const pos = (name, x, y) => {
       el(name).style.left = x + "px";
       el(name).style.top = y + "px";
@@ -606,21 +1061,15 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     pos("leader", p.ax, p.ay);
     el("leader").style.width = Math.hypot(p.dx, p.dy) + "px";
     el("leader").style.transform = "rotate(" + Math.atan2(p.dy, p.dx) + "rad)";
+    return p.slot;
   }
-  function displayIdentity(car, stage = "Vehicle locked") {
-    const label = car ? candidateText(car) : stage;
-    let year = "Year unconfirmed";
-    let data = "Tracking only";
-    if (car?.source === "camera") {
-      year = car.years ? yearText(car.years) + "?" : "Year unconfirmed";
-      data = car.years ? year : "Visual guess";
-    } else if (car?.source === "vin") {
-      year = yearText(car.years) + " · entered VIN";
-      data = year;
-    } else if (car?.source === "demo") {
-      data = "Simulation only";
-      year = "Simulated";
-    } else if (stage !== "Vehicle locked") data = "Local lock";
+  function displayIdentity(car, stage = "Unidentified") {
+    const label = car ? labelFor(car) : stage;
+    const year = car?.source === "demo" ? "Simulated" : modelYear(car);
+    let data = car ? evidenceLabel(car) : "Local lock";
+    if (car?.years) data = car.source === "vin" ? year : year + " · " + evidenceLabel(car);
+    el("tag").dataset.kind = evidenceState(car);
+    el("quick-id").disabled = false;
     text("quick-id", label);
     text("quick-year", year);
     text("tag-name", label);
@@ -635,13 +1084,16 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     el("tag-worth").hidden = !range;
   }
   function clearActive() {
+    el("checking-guide").hidden = true;
     el("hud").hidden = true;
     el("release").hidden = true;
     el("second").disabled = true;
     el("last-scan").open = false;
+    el("quick-id").disabled = true;
     text("quick-id", "No active tag");
     text("quick-year", "Year unconfirmed");
     text("tag-name", "");
+    delete el("tag").dataset.kind;
     text("tag-data", "");
     displayRange(null);
   }
@@ -664,9 +1116,21 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
   function createCamera(scanner2) {
     const video = el("preview");
     let stream = null, token = 0, tick = null, photoURL = null;
+    let frameCallback = null;
+    function followFrames(id) {
+      if (!video.requestVideoFrameCallback) return;
+      const next = () => {
+        if (id !== token || !stream) return;
+        scanner2.guard();
+        frameCallback = video.requestVideoFrameCallback(next);
+      };
+      frameCallback = video.requestVideoFrameCallback(next);
+    }
     const stopTracks = (source) => source?.getTracks().forEach((t) => t.stop());
     function stop(message = "Camera off.") {
       token++;
+      if (frameCallback != null) video.cancelVideoFrameCallback?.(frameCallback);
+      frameCallback = null;
       clearInterval(tick);
       tick = null;
       const old = stream;
@@ -716,6 +1180,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
         if (!active()) return;
         scanner2.begin(model);
         tick = setInterval(scanner2.guard, 80);
+        followFrames(id);
       } catch {
         if (!active()) return;
         if (!stream || !ready(video))
@@ -760,6 +1225,238 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     } };
   }
 
+  // src/app/vehicle-card.mjs
+  function node(type, label, cls) {
+    const result = document.createElement(type);
+    if (label != null) result.textContent = label;
+    if (cls) result.className = cls;
+    return result;
+  }
+  function fields(target, rows2) {
+    const list = node("dl");
+    for (const [label, value] of rows2) {
+      const entry = node("div");
+      entry.append(node("dt", label), node("dd", value));
+      list.append(entry);
+    }
+    target.append(list);
+  }
+  function identityPage(page, car, pair) {
+    const state2 = evidenceState(car);
+    if (state2 === "unknown") {
+      page.append(
+        node("h3", pair ? "These views disagree" : "No usable identity yet"),
+        node("p", pair ? "This lock has no confirmed make, model or year. Compare the two suggestions without applying either." : "A local lock follows the vehicle. For a visual suggestion, enable Live ID and tap the whole car from a front or rear corner.")
+      );
+      return;
+    }
+    const year = car.years ? yearText(car.years) + (state2 === "vin" ? "" : " · estimated") : "Unconfirmed";
+    fields(page, [["Make", car.make], ["Model", car.model], ["Model year", year]]);
+    const note = {
+      vin: "The entered VIN decoded successfully. You linked it to this car. The camera cannot verify that association.",
+      visual: "Two views and your physical checks support this model. Other vehicles can share those cues. VIN verification is separate.",
+      tentative: car.views === 1 ? "A possible match from one view. Keep the whole vehicle in frame and shift slightly for a second angle." : "The model suggestions agree. Matching names alone cannot settle the identity.",
+      example: "This is an example. It does not identify the vehicle in the camera."
+    };
+    page.append(node("p", note[state2]));
+  }
+  function specsPage(page, car) {
+    const specs = car?.source === "vin" ? car.specs || [] : [];
+    if (specs.length) {
+      fields(page, specs);
+      page.append(node("p", "Reported by NHTSA for the VIN you entered. Current equipment and modifications are unverified.", "fine"));
+      return;
+    }
+    page.append(
+      node("h3", "No verified specifications"),
+      node("p", car?.source === "vin" ? "The VIN result did not include usable specification fields." : "Exterior shape alone cannot establish trim, drivetrain or power. An optional VIN check can supply reported specifications.")
+    );
+    fields(page, [["Trim", "Unknown"], ["Powertrain", "Unknown"], ["Modifications", "Unverified"]]);
+  }
+  function valuePage(page, price) {
+    if (!price) {
+      page.append(
+        node("h3", "No comparable asks yet"),
+        node("p", "Check the model and year, then compare three recent local listings using the same ZIP. Match trim, mileage and condition where possible."),
+        node("p", "Asking prices can differ from sale or trade-in values.", "fine")
+      );
+      return;
+    }
+    const { range: r, query: q, entered } = price;
+    const source = r.source === "MarketCheck" ? "Dealer listings" : "Manually checked ads";
+    page.append(node("h3", "Rough asking range"), node("p", usd(r.low) + "–" + usd(r.high), "car-money"));
+    fields(page, [
+      ["Median", usd(r.mid)],
+      ["Comparable ads", r.count + " · " + source],
+      ["Years", yearText(q) + (entered ? " · entered" : "")],
+      ["Area", "ZIP " + q.zip + (r.radius_miles ? " · " + r.radius_miles + " mi" : "")],
+      ["Checked", r.oldest === r.latest ? r.oldest : r.oldest + " – " + r.latest]
+    ]);
+    page.append(node("p", (r.source === "MarketCheck" ? "Middle half of active dealer asks. " : "Range of three asking prices. ") + "Condition, trim and mileage can vary. This is not a sale appraisal.", "fine"));
+  }
+  function evidencePage(page, car, pair) {
+    if (car?.source === "vin") {
+      page.append(node("h3", "VIN supplied by you"), node("p", "NHTSA vPIC returned a clean decode. You manually assigned it to this lock. No camera image was sent to decode the VIN."));
+    } else if (car?.source === "camera") {
+      fields(page, car.observations.map((o, i) => ["View " + (i + 1) + (o.shape ? " · shape" : ""), o.clues.join(" · ")]));
+      const check = guideFor(car);
+      const summary = [complementary(car) ? "The second angle adds a different body cue." : car.views === 2 ? "The second angle repeats the same type of evidence." : "The first view suggests a model only."];
+      if (check && !check.guideOnly && car.checks.length)
+        summary.push("You checked " + car.checks.length + " of " + check.features.length + " physical details.");
+      if (car.years) summary.push("Both views proposed the same broad year range. It can still be wrong.");
+      page.append(node("p", summary.join(" ")), node("p", "The categories come from the visual model. They can be mistaken. No plate or badge check is used as verification.", "fine"));
+    } else if (pair) {
+      fields(page, pair.map((choice, i) => ["View " + (i + 1), fullName(choice) + "?"]));
+      page.append(node("p", "The suggested names conflict. No year or price can be attached to this lock."));
+    } else page.append(node("p", car?.source === "demo" ? "This is a simulated label. No image was sent." : "The local detector tracks a vehicle. No supported visual or VIN identity is attached."));
+  }
+  function comparePage(page, subject, onCheck) {
+    const { car, pair } = subject;
+    const demo = car?.source === "demo";
+    const source = demo ? { make: "BMW", model: "3 Series" } : pair?.[0] || car;
+    const guide = guideFor(source);
+    const conflict = pair && guide && guide.names[1].toLowerCase() !== fullName(pair[1]).toLowerCase();
+    page.append(node("h3", "Compare What Fits"));
+    if (!guide || conflict) {
+      if (pair) fields(page, pair.map((v, i) => ["View " + (i + 1), fullName(v) + "?"]));
+      page.append(node("p", "Step safely to the opposite corner. Keep the roofline, rear side glass and lamp outlines in the same frame. Start a new scan if the two views disagree."));
+      return;
+    }
+    page.append(node("p", demo ? "Example comparison only. These cars were not identified in the camera." : pair ? "Both names were suggested. Neither one was selected." : "The second car is a comparison example, not another detection.", "fine"));
+    const cols = node("div", null, "car-cues");
+    for (const i of [0, 1]) {
+      const section = node("section");
+      section.append(node("b", guide.title[i]));
+      for (const row of guide.features) section.append(node("p", row[i]));
+      cols.append(section);
+    }
+    page.append(cols, node("p", guide.angle), node("p", guide.scope, "fine"));
+    if (!demo && !pair && !guide.guideOnly && car.source === "camera") {
+      if (!complementary(car)) page.append(node("p", car.views === 1 ? "A second angle can add evidence. Keep the entire car in view." : "Both suggestions used the same type of clue. The question mark stays.", "car-emphasis"));
+      else {
+        page.append(
+          node("h3", "What can you see?"),
+          node("p", "Only check details you can see from outside. Leave unclear items blank.", "fine")
+        );
+        guide.features.forEach(([feature], i) => {
+          const row = node("label", null, "option");
+          const input = node("input");
+          input.type = "checkbox";
+          input.id = "cue-check-" + i;
+          input.checked = car.checks.includes(i);
+          input.addEventListener("change", () => onCheck(i, input.checked));
+          row.append(input, document.createTextNode(feature));
+          page.append(row);
+        });
+        page.append(node("p", "These checks support a visual comparison only. They cannot verify a VIN.", "fine"));
+      }
+    }
+  }
+  function createVehicleCard({ active, validate, changeChecks }) {
+    const dialog = el("vehicle"), page = el("vehicle-page"), tag = el("tag");
+    const next = el("car-next"), compare = el("car-compare");
+    const tabs = ["identity", "specs", "value", "evidence"];
+    let subject = null, section = "identity", comparing = false, action = null;
+    function clear() {
+      if (dialog.open) dialog.close();
+      tag.setAttribute("aria-expanded", "false");
+      el("quick-id").setAttribute("aria-expanded", "false");
+      subject = null;
+      comparing = false;
+      action = null;
+      page.replaceChildren();
+      text("vehicle-source", "");
+      text("vehicle-title", "");
+      delete dialog.dataset.kind;
+    }
+    function live() {
+      return subject && subject === active() && !subject.lock.paused && !subject.waiting;
+    }
+    function header() {
+      dialog.dataset.kind = evidenceState(subject.car);
+      text("vehicle-title", labelFor(subject.car));
+      text("vehicle-source", subject.pair ? "Views disagree" : subject.car ? evidenceLabel(subject.car) : "Local lock");
+    }
+    function show(name, detail = false) {
+      if (!live()) return clear();
+      const held = subject;
+      const { car, pair } = held;
+      header();
+      section = name;
+      comparing = detail;
+      for (const id of tabs) {
+        const tab = el("tab-" + id);
+        tab.setAttribute("aria-selected", String(id === name));
+        tab.tabIndex = id === name ? 0 : -1;
+      }
+      page.setAttribute("aria-labelledby", "tab-" + name);
+      page.replaceChildren();
+      if (comparing) comparePage(page, held, (i, checked) => {
+        if (subject !== held || !live() || !validate(true)) return clear();
+        changeChecks(held, i, checked);
+        if (live()) header();
+      });
+      else if (name === "identity") identityPage(page, car, pair);
+      else if (name === "specs") specsPage(page, car);
+      else if (name === "value") valuePage(page, held.price);
+      else evidencePage(page, car, pair);
+      page.scrollTop = 0;
+      compare.hidden = !(pair || car?.source === "demo" || car?.source === "camera" && guideFor(car)) || section !== "evidence" && section !== "identity";
+      compare.firstChild.textContent = comparing ? "Back to " + section + " " : "Compare What Fits ";
+      action = null;
+      if (section === "specs" && car?.source !== "vin") action = ["Verify a VIN", "vin-panel"];
+      else if (section === "value" && car && ["camera", "vin"].includes(car.source)) action = ["Compare ads", "worth-panel"];
+      else if (section !== "value" && !el("second").disabled) action = ["Second view", "second"];
+      else if (!car && el("mode").textContent === "Local only") action = ["ID setup", "live-setup"];
+      next.hidden = !action;
+      if (action) next.textContent = action[0];
+      next.parentElement.hidden = next.hidden && compare.hidden;
+    }
+    function openCard() {
+      if (!active() || !validate(false)) return;
+      subject = active();
+      if (!live()) return clear();
+      show("identity");
+      tag.setAttribute("aria-expanded", "true");
+      el("quick-id").setAttribute("aria-expanded", "true");
+      if (!dialog.open) dialog.showModal();
+    }
+    tag.addEventListener("click", openCard);
+    el("quick-id").addEventListener("click", openCard);
+    el("vehicle-close").addEventListener("click", clear);
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      clear();
+    });
+    dialog.addEventListener("click", (e) => {
+      if (e.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right) clear();
+    });
+    compare.addEventListener("click", () => show(section, !comparing));
+    next.addEventListener("click", () => {
+      if (!live() || !action || !validate(false)) return clear();
+      const step = action[1];
+      clear();
+      if (step === "second") el("second").click();
+      else openPanel(step);
+    });
+    tabs.forEach((name, i) => {
+      const tab = el("tab-" + name);
+      tab.addEventListener("click", () => show(name));
+      tab.addEventListener("keydown", (e) => {
+        const index = { ArrowRight: (i + 1) % 4, ArrowLeft: (i + 3) % 4, Home: 0, End: 3 }[e.key];
+        if (!Number.isInteger(index)) return;
+        e.preventDefault();
+        show(tabs[index]);
+        el("tab-" + tabs[index]).focus();
+      });
+    });
+    return { clear, refresh() {
+      if (dialog.open) show(section, comparing);
+    } };
+  }
+
   // src/app/continuity.mjs
   var MAX_AGE_MS = 580;
   var LOCK_TTL_MS = 900;
@@ -786,7 +1483,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     return spread / a.length;
   }
   function signature(frame, box) {
-    const luma = new Float32Array(count), chroma = new Float32Array(count * 2);
+    const luma2 = new Float32Array(count), chroma = new Float32Array(count * 2);
     let mean = 0, square = 0;
     for (let row = 0; row < ROWS; row++) for (let col = 0; col < COLS; col++) {
       let r = 0, g = 0, b = 0;
@@ -801,14 +1498,14 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
         b += frame[offset + 2];
       }
       const n = row * COLS + col;
-      const value = luma[n] = (r + 2 * g + b) / 36;
+      const value = luma2[n] = (r + 2 * g + b) / 36;
       mean += value;
       square += value * value;
       chroma[2 * n] = (r - g) / 9;
       chroma[2 * n + 1] = (b - g) / 9;
     }
     mean /= count;
-    return { luma, chroma, mean, contrast: Math.sqrt(Math.max(0, square / count - mean * mean)) };
+    return { luma: luma2, chroma, mean, contrast: Math.sqrt(Math.max(0, square / count - mean * mean)) };
   }
   function appearance(a, b) {
     let color = 0;
@@ -863,6 +1560,157 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
   }
   function sameAim(sample, fresh) {
     return !!sample?.ready && !!fresh?.look && fresh.at - sample.latest.at <= MAX_AGE_MS && fresh.at >= sample.latest.at && samePosition(sample.first.box, fresh.box, true) && similar(sample.first.look, fresh.look, true) && similar(sample.latest.look, fresh.look, true) && residual(sample.latest.scene, fresh.scene) <= SCENE_LIMIT;
+  }
+
+  // src/app/registration.mjs
+  var COLS2 = 15;
+  var ROWS2 = 11;
+  var SIZE = COLS2 * ROWS2;
+  function luma(data, index) {
+    return (data[index] + data[index + 1] * 2 + data[index + 2]) * 0.25;
+  }
+  function read(frame, box, values) {
+    let k = 0, sum = 0;
+    for (let j = 0; j < ROWS2; j++) {
+      const y = Math.max(0, Math.min(H - 1.001, box.y + box.h * (0.09 + 0.82 * (j + 0.5) / ROWS2) - 0.5));
+      const iy = y | 0, ty = y - iy;
+      for (let i = 0; i < COLS2; i++) {
+        const x = Math.max(0, Math.min(W - 1.001, box.x + box.w * (0.07 + 0.86 * (i + 0.5) / COLS2) - 0.5));
+        const ix = x | 0, tx = x - ix, pos = (iy * W + ix) * 4;
+        const a = luma(frame, pos), b = luma(frame, pos + 4);
+        const c = luma(frame, pos + W * 4), d = luma(frame, pos + W * 4 + 4);
+        const val = (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty;
+        values[k++] = val;
+        sum += val;
+      }
+    }
+    return sum / SIZE;
+  }
+  function makeTemplate(frame, box) {
+    const values = new Float32Array(SIZE), mean = read(frame, box, values);
+    let mag = 0;
+    for (let j = 0; j < SIZE; j++) {
+      values[j] -= mean;
+      mag += values[j] * values[j];
+    }
+    if (mag < 6 * 6 * SIZE) return null;
+    const norm = Math.sqrt(mag);
+    for (let j = 0; j < SIZE; j++) values[j] /= norm;
+    return values;
+  }
+  function correlation(frame, box, template, buffer) {
+    let dot = 0, mag = 0;
+    const mean = read(frame, box, buffer);
+    for (let i = 0; i < SIZE; i++) {
+      const x = buffer[i] - mean;
+      dot += x * template[i];
+      mag += x * x;
+    }
+    return mag >= 6 * 6 * SIZE ? dot / Math.sqrt(mag) : 0;
+  }
+  function register(frame, prev, template) {
+    const buffer = new Float32Array(SIZE);
+    const still = correlation(frame, prev, template, buffer);
+    if (still > 0.996) return { box: prev, score: still };
+    let best = { box: prev, score: still, rank: still };
+    const origin = center(prev);
+    const step = Math.max(2, Math.min(5, Math.min(prev.w, prev.h) * 0.042));
+    for (const [stride, zoom] of [[step, 0.055], [step * 0.43, 0.024], [0.45, 0.012]]) {
+      const ref = best.box, pt = center(ref);
+      for (const scale of [1, 1 - zoom, 1 + zoom]) {
+        const w = ref.w * scale, h = ref.h * scale;
+        for (const dx of [0, -stride, stride]) for (const dy of [0, -stride, stride]) {
+          if (!dx && !dy && scale === 1) continue;
+          const cx = pt.x + dx, cy = pt.y + dy;
+          const box = { x: cx - w / 2, y: cy - h / 2, w, h };
+          if (box.x + 0.07 * w < 0 || box.y + 0.09 * h < 0 || box.x + 0.93 * w > W || box.y + 0.91 * h > H) continue;
+          const score = correlation(frame, box, template, buffer);
+          const penalty = 48e-4 * ((cx - origin.x) ** 2 + (cy - origin.y) ** 2) / (step * step) + 0.055 * Math.abs(w / prev.w - 1);
+          if (score - penalty > best.rank) best = { box, score, rank: score - penalty };
+        }
+      }
+    }
+    return best;
+  }
+
+  // src/app/tracker.mjs
+  var MIN_MATCH = 0.81;
+  var GAP_MATCH = 0.91;
+  var GAP_MS = 410;
+  function startTrack(obs, frame) {
+    return { ...lockOn(obs), template: makeTemplate(frame, obs.box), overlay: obs.box, paused: false };
+  }
+  function expired(lock, now2) {
+    return now2 - lock.latest.at > LOCK_TTL_MS || lock.paused && now2 > lock.until;
+  }
+  function verifyFrame(lock, frame, now2) {
+    if (!frame || expired(lock, now2)) return { reason: "stale" };
+    if (!lock.template) return checkLive(lock, frame, now2);
+    const { box, score } = register(frame, lock.overlay, lock.template);
+    if (overlap(box, lock.latest.box) < 0.47 || (lock.paused || lock.restoring) && score < GAP_MATCH)
+      return { reason: "changed" };
+    if (score < MIN_MATCH) {
+      if (score < 0.66 || !lock.previous || now2 - lock.previousAt > 180 || !checkLive(lock, frame, now2).lock || register(frame, lock.overlay, lock.previous).score < 0.9) return { reason: "changed" };
+    }
+    if (lock.restoring && !checkLive(lock, frame, now2).lock) return { reason: "changed" };
+    const result = checkLive({ ...lock, latest: { ...lock.latest, box } }, frame, now2);
+    if (!result.lock) return result;
+    return { lock: {
+      ...lock,
+      lastScene: result.lock.lastScene,
+      overlay: box,
+      restoring: false,
+      previous: makeTemplate(frame, box),
+      previousAt: now2
+    } };
+  }
+  function scaleContinuation(capture, frame, boxes, capturedAt, now2) {
+    if (!capture.template || capture.paused || capture.restoring || boxes.length !== 1 || boxes[0].kind !== "vehicle" || !capture.previous || capture.previousAt > capturedAt || capturedAt - capture.previousAt > 160 || capture.previousAt <= capture.latest.at) return null;
+    const raw = boxes[0], old = capture.latest.box;
+    const ratio = raw.w / old.w;
+    if (ratio < 0.72 || ratio > 1.36 || Math.abs(ratio - 1) < 0.125) return null;
+    if ((capture.overlay.w - old.w) / (raw.w - old.w) < 1 / 3) return null;
+    const a = center(old), b = center(raw);
+    if (Math.abs(a.x - b.x) > 0.14 * old.w || Math.abs(a.y - b.y) > 0.14 * old.h) return null;
+    const aligned = register(frame, capture.overlay, capture.template);
+    if (aligned.score < GAP_MATCH || !samePosition(aligned.box, raw, true)) return null;
+    return advance(
+      { ...capture, latest: { ...capture.latest, box: aligned.box } },
+      frame,
+      boxes,
+      capturedAt,
+      now2
+    );
+  }
+  function updateTrack(lock, frame, boxes, capturedAt, now2, capture = lock) {
+    if (capturedAt <= lock.latest.at || lock.paused && capturedAt <= lock.missedAt) return { ignored: true };
+    if (!frame || now2 < capturedAt || now2 - capturedAt > MAX_AGE_MS) return { reason: "stale" };
+    const crossed = now2 - lock.latest.at > LOCK_TTL_MS;
+    if (lock.paused && expired(lock, now2)) return { reason: "stale" };
+    if (crossed && (boxes.length !== 1 || !lock.template || !lock.previous || capturedAt - lock.latest.at > LOCK_TTL_MS || capturedAt - lock.previousAt > 160 || now2 - lock.previousAt > 650)) return { reason: "stale" };
+    if (!boxes.length) {
+      if (!lock.template || lock.paused) return { reason: "empty" };
+      const next = { ...lock, paused: true, missedAt: capturedAt, until: Math.min(now2 + GAP_MS, lock.latest.at + LOCK_TTL_MS) };
+      if (!verifyFrame(next, frame, now2).lock) return { reason: "changed" };
+      return { lock: next };
+    }
+    let result = advance(lock, frame, boxes, capturedAt, now2);
+    if (result.reason === "empty" && !crossed && !lock.paused && capture.latest === lock.latest)
+      result = scaleContinuation(capture, frame, boxes, capturedAt, now2) || result;
+    if (!result.lock) return result;
+    const raw = result.lock.latest.box;
+    if (crossed && (!samePosition(capture.overlay, raw) || register(frame, capture.overlay, lock.template).score < GAP_MATCH)) return { reason: "changed" };
+    if (lock.paused && (boxes.length !== 1 || !samePosition(lock.latest.box, raw, true) || !samePosition(lock.overlay, raw) || register(frame, lock.overlay, lock.template).score < GAP_MATCH))
+      return { reason: "changed" };
+    return { lock: {
+      ...result.lock,
+      template: lock.template,
+      overlay: lock.template ? lock.overlay : raw,
+      previous: lock.previous,
+      previousAt: lock.previousAt,
+      paused: false,
+      restoring: lock.paused || crossed
+    } };
   }
 
   // src/app/network.mjs
@@ -945,13 +1793,14 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     zip: el("worth-zip").value
   });
   var rows = [1, 2, 3];
-  function createPricing({ getMode, budget, redraw }) {
+  function createPricing({ getMode, budget, redraw, onValue = () => {
+  } }) {
     let bound = null, request = null;
-    const book = /* @__PURE__ */ new Map();
-    const index = (q) => JSON.stringify([q.make.toLowerCase(), q.model.toLowerCase(), q.year_from, q.year_to, q.zip]);
+    let saved = null;
     const matches = (q) => bound && sameFamily(bound, q) && bound.years && bound.years.year_from === q.year_from && bound.years.year_to === q.year_to;
-    const update = (range) => {
+    const update = (range, q = null, entered = false) => {
       displayRange(range);
+      onValue(range ? { query: q, range, entered } : null);
       redraw();
     };
     for (const n of rows) {
@@ -972,6 +1821,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     function invalidate() {
       abort();
       displayRange(null);
+      onValue(null);
       el("worth-links").replaceChildren();
       state("");
     }
@@ -986,14 +1836,27 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       el("worth-from").value = bound.years?.year_from ?? "";
       el("worth-to").value = bound.years?.year_to ?? "";
       el("worth-confirm").checked = false;
-      const q = query();
-      if (q && book.has(index(q))) render(q, book.get(index(q)), false);
+      if (saved && saved.car === bound) {
+        const { q, range } = saved;
+        el("worth-from").value = q.year_from;
+        el("worth-to").value = q.year_to;
+        el("worth-zip").value = q.zip;
+        render(q, range, true);
+      }
     }
-    function detach() {
+    function detach(brief = false) {
+      if (!brief) {
+        saved = null;
+      }
+      if (bound) {
+        clearRows();
+        el("worth-form").reset();
+      }
       bound = null;
       abort();
       el("worth-panel").open = false;
       displayRange(null);
+      onValue(null);
       state("");
       el("worth-links").replaceChildren();
       el("worth-confirm").checked = false;
@@ -1010,7 +1873,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
           text("quick-year", yearText(q) + " · entered");
           text("tag-data", yearText(q) + " · entered");
         }
-        update(range);
+        update(range, q, !!userYear);
       } else {
         update(null);
         state(el("worth-status").textContent + " Separate comparison. No matching live tag.");
@@ -1026,8 +1889,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       }));
     }
     function record(q, range) {
-      if (book.size >= 10) book.delete(book.keys().next().value);
-      book.set(index(q), range);
+      saved = bound && sameFamily(bound, q) && (matches(q) || !bound.years) ? { car: bound, q, range } : null;
       render(q, range, true);
     }
     function checkedQuery() {
@@ -1041,7 +1903,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     function resetEnteredYear() {
       if (bound && !bound.years) {
         text("quick-year", "Year unconfirmed");
-        text("tag-data", "Visual guess");
+        text("tag-data", evidenceLabel(bound));
       }
     }
     el("compare").addEventListener("click", () => openPanel("worth-panel"));
@@ -1049,6 +1911,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       if (event.target.id.startsWith("worth-") && event.target.id !== "worth-confirm")
         el("worth-confirm").checked = false;
       if (event.target.id.startsWith("comp-")) el("ads-confirm").checked = false;
+      saved = null;
       invalidate();
       resetEnteredYear();
       redraw();
@@ -1056,6 +1919,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     el("worth-form").addEventListener("submit", (e) => {
       e.preventDefault();
       invalidate();
+      saved = null;
       const q = checkedQuery();
       if (!q || !el("ads-confirm").checked) return;
       try {
@@ -1071,6 +1935,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     el("worth-auto").addEventListener("click", async () => {
       if (request) return;
       invalidate();
+      saved = null;
       const q = checkedQuery(), mode = getMode();
       if (!q) return;
       if (!mode?.origin) {
@@ -1101,7 +1966,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       }
     });
     el("worth-clear").addEventListener("click", () => {
-      book.clear();
+      saved = null;
       invalidate();
       clearRows();
       resetEnteredYear();
@@ -1111,7 +1976,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     });
     return { attach, detach, clear() {
       detach();
-      book.clear();
+      saved = null;
       clearRows();
       el("worth-form").reset();
     } };
@@ -1137,10 +2002,43 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     let selected = null, active = null, pendingVin = null;
     let armed = false, aimSample = null, aimStarted = 0, lastVideoTime = -1, lastFrameAt = 0;
     let lastAimMediaTime = -1;
-    const redraw = () => {
-      if (active) draw(active.lock.latest.box);
-    };
-    const pricing = createPricing({ getMode: () => mode, budget, redraw });
+    function redraw(force = true) {
+      if (!active) return;
+      const box = active.lock.overlay;
+      if (!force && active.painted === box) return;
+      if (active.lock.paused) showGuide(box);
+      else active.slot = draw(box, active.slot);
+      active.painted = box;
+    }
+    const card = createVehicleCard({
+      active: () => active,
+      validate(strict) {
+        const live = active;
+        guard(strict);
+        return !!live && active === live && !live.lock.paused && !live.waiting;
+      },
+      changeChecks(subject, i, checked) {
+        if (active !== subject || !active.car || active.car.source !== "camera") return;
+        const flags = new Set(active.car.checks);
+        checked ? flags.add(i) : flags.delete(i);
+        active.car.checks = [...flags];
+        displayIdentity(active.car);
+        if (!budget.available) el("second").disabled = true;
+        redraw();
+        status(evidenceState(active.car) === "visual" ? "Visual match supported by your checks. VIN unverified." : "Visual suggestion only.");
+      }
+    });
+    const pricing = createPricing({
+      getMode: () => mode,
+      budget,
+      redraw,
+      onValue(value) {
+        if (active) {
+          active.price = value;
+          card.refresh();
+        }
+      }
+    });
     function updateControls() {
       const canArm = model && mode?.origin && el("hands-free").checked && !pendingVin && !active && !selected && budget.automatic;
       el("one-scan").hidden = !canArm;
@@ -1158,6 +2056,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       sequence++;
       if (selected?.posted) historyEntry("Canceled", "The active lock ended before the reply.");
       selected?.controller.abort();
+      card.clear();
       selected = active = null;
       pendingVin = null;
       disarm();
@@ -1187,7 +2086,20 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       video.scrollIntoView({ block: "center" });
       status("Hold the reticle on one car for a single scan.");
     }
-    function guard() {
+    function hideForCheck(subject) {
+      sequence++;
+      if (selected?.posted) historyEntry("Canceled", "Tracking was interrupted before the reply.");
+      selected?.controller.abort();
+      selected = null;
+      subject.waiting = true;
+      card.clear();
+      pricing.detach(true);
+      clearActive();
+      updateControls();
+      status("Checking the same car…");
+      redraw();
+    }
+    function guard(strict = false) {
       if (!model) return;
       const t = now();
       if (armed && t - aimStarted > 15e3) {
@@ -1208,9 +2120,23 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       }
       if (!active) return;
       try {
-        const checked = checkLive(active.lock, sample(video), t);
-        if (checked.lock) active.lock = checked.lock;
-        else release("View changed. Tap the car again.");
+        const frame = sample(video);
+        const checked = verifyFrame(active.lock, frame, t);
+        const restoring = active.waiting && checked.lock && !checked.lock.paused;
+        if (!checked.lock || strict && (checked.lock.paused || !checkLive(checked.lock, frame, t).lock)) {
+          release("View changed. Tap the car again.");
+          return;
+        }
+        active.lock = checked.lock;
+        if (restoring) {
+          active.waiting = false;
+          if (active.car) display(active.car, "Same car confirmed again.");
+          else {
+            displayIdentity(null);
+            status(mode?.origin ? "Tracking resumed. Tap to request a fresh ID." : "Tracking resumed.");
+            redraw();
+          }
+        } else redraw(false);
       } catch {
         release("Camera interrupted. Tag cleared.");
       }
@@ -1221,26 +2147,30 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       const live = () => id === session && intent === sequence && active === subject && !!model && !document.hidden;
       try {
         if (!ready(video) || video.paused || !subject && !armed) return;
-        if (!subject) {
+        if (subject) {
+          if (video.currentTime <= subject.lastMediaTime) return;
+          subject.lastMediaTime = video.currentTime;
+        } else {
           if (video.currentTime <= lastAimMediaTime) return;
           lastAimMediaTime = video.currentTime;
         }
         const at = now();
-        const source = freeze(video, false);
+        const capture = subject?.lock;
+        const source = freeze(video, false, model.background ? 400 : 320);
         if (!source) return;
         const boxes = await detect(model, source, false, live);
         if (!live() || !boxes) return;
         const frame = sample(source);
         if (subject) {
-          const next = advance(subject.lock, frame, boxes, at, now());
+          const next = updateTrack(subject.lock, frame, boxes, at, now(), capture);
           if (next.ignored) return;
           if (!next.lock) {
             release("Lost the selected car. Tap again.");
             return;
           }
           subject.lock = next.lock;
+          if (subject.lock.paused) hideForCheck(subject);
           guard();
-          if (active === subject) redraw();
         } else if (armed) {
           aimSample = aim(aimSample, frame, boxes, at, now());
           updateControls();
@@ -1277,14 +2207,16 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     }
     function display(car, message) {
       active.car = car;
+      active.pair = null;
       displayIdentity(car);
       pricing.attach(car);
       redraw();
       status(message);
       if (!budget.available) el("second").disabled = true;
+      card.refresh();
     }
     function applyResult(result, image, second, shape, elapsed) {
-      const car = compareViews(second?.car, result);
+      const car = cameraEvidence(second?.car, result, shape);
       const note = [
         shape ? "Shape-only test." : "Visual guess.",
         "One cropped frame.",
@@ -1292,19 +2224,21 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       ].join(" ");
       if (!car) {
         active.car = null;
+        active.pair = conflictPair(second?.car, result);
         const message = second ? "Views disagree or are unclear. Try a new scan." : result.reason === "no_shape_clue" ? "No body feature supported this guess." : result.reason === "format_mismatch" ? "Could not interpret the model response." : "No reliable match. Try a front or rear three-quarter view.";
         if (result.outcome === "no_target") release(message);
         else {
-          displayIdentity(null, "Uncertain");
+          displayIdentity(null);
           redraw();
+          card.refresh();
           status(message);
         }
-        historyEntry("Uncertain", message + " " + note, image);
+        historyEntry("Unidentified", message + " " + note, image);
         return;
       }
       const advice = car.years ? "Two views agree. The year range is approximate." : second ? "Model agrees. Year unconfirmed." : "For a year range, shift slightly and choose Second view.";
       display(car, advice);
-      historyEntry(candidateText(car), note + " " + (car.years ? "Two-view visual range " + yearText(car.years) + "?" : "Year unconfirmed."), image);
+      historyEntry(labelFor(car), note + " " + (car.years ? "Two-view visual range " + yearText(car.years) + "?" : "Year unconfirmed."), image);
     }
     async function select(point, { automatic = null, second = null } = {}) {
       if (!model || !ready(video) || video.paused || document.hidden) {
@@ -1316,13 +2250,14 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
       const shape = el("shape-test").checked;
       const auto = !!automatic;
       if (auto && (!armed || !current?.origin || !budget.automatic)) return;
-      if (second && (second !== active || second.car?.source !== "camera" || second.car.views !== 1)) return;
+      if (second && (second !== active || second.lock.paused || second.car?.source !== "camera" || second.car.views !== 1)) return;
       invalidate();
       const ticket = selected = { controller: new AbortController(), posted: false, usingVin: !!vin2 };
       const serial = sequence;
       const valid = () => sequence === serial && selected === ticket && !!model && current === mode && !document.hidden;
       const at = now();
       try {
+        const mediaTime = video.currentTime;
         const source = freeze(video);
         if (!source || at - lastFrameAt > 650) return reject("stale");
         status("Checking the selected car locally…");
@@ -1331,21 +2266,27 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
         if (!valid()) return;
         if (!boxes || now() - at > MAX_AGE_MS) return reject("stale");
         const chosen = selectAt(boxes, point, auto);
-        const obs = observe(sample(source), chosen, at);
+        const selectionFrame = sample(source);
+        const obs = observe(selectionFrame, chosen, at);
         if (!obs.look) return reject(obs.reason);
         if (auto && !sameAim(automatic, obs)) return reject("changed");
+        let duplicate = false;
         if (second) {
           const before = second.lock.latest;
           if (!samePosition(before.box, obs.box) || !similar(second.lock.origin, obs.look) || !similar(before.look, obs.look)) return reject("changed");
-          if (residual(second.lock.origin.luma, obs.look.luma) < 2.5) {
-            active = second;
-            display(second.car, noUpload.duplicate + " No frame sent.");
-            return;
-          }
+          if (!verifyFrame(second.lock, selectionFrame, at).lock) return reject("changed");
+          duplicate = residual(second.lock.origin.luma, obs.look.luma) < 2.5;
         }
-        const verified = checkLive(lockOn(obs), sample(video), now());
+        const liveFrame = sample(video);
+        const raw = checkLive(startTrack(obs, selectionFrame), liveFrame, now());
+        if (!raw.lock) return reject("changed");
+        const verified = verifyFrame(raw.lock, liveFrame, now());
         if (!verified.lock) return reject("changed");
-        active = { lock: verified.lock, car: null };
+        active = { lock: verified.lock, car: null, lastMediaTime: mediaTime };
+        if (duplicate) {
+          display(second.car, noUpload.duplicate + " No frame sent.");
+          return;
+        }
         displayIdentity(null);
         redraw();
         if (vin2) {
@@ -1353,7 +2294,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
           return;
         }
         if (!current) {
-          status("Vehicle locked locally. Open ID setup to identify.");
+          status("Local lock. Tap the label for details or open ID setup.");
           return;
         }
         if (current.demo) {
@@ -1370,8 +2311,8 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
           return reject("small");
         const image = encodeCrop(source, obs.rect);
         if (!image) return reject("quality");
-        guard();
-        if (!valid() || !active) return;
+        guard(true);
+        if (!valid() || !active || active.lock.paused) return;
         if (now() - at > MAX_AGE_MS) return reject("stale");
         if (!budget.reserve(auto)) return reject("stale");
         ticket.posted = true;
@@ -1381,8 +2322,8 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
         status("One crop sent. Hold the same car in view.");
         const result = await identify(current, image, shape, ticket.controller);
         if (!valid()) return;
-        guard();
-        if (!valid() || !active) return;
+        guard(true);
+        if (!valid() || !active || active.lock.paused) return;
         if (ticket.controller.signal.aborted) throw new DOMException("Timed out", "AbortError");
         ticket.posted = false;
         applyResult(result, image, second, shape, now() - at);
@@ -1398,8 +2339,9 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
         historyEntry("No result", explanation);
         status(explanation);
         if (active) {
-          displayIdentity(null, "No result");
+          displayIdentity(null);
           redraw();
+          card.refresh();
         }
       } finally {
         if (selected === ticket) {
@@ -1499,7 +2441,21 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
     if (String(row?.ErrorCode ?? "").trim() !== "0" || !/^\d{4}$/.test(String(row.ModelYear))) return null;
     const car = identity({ make: row.Make, model: row.Model });
     const years = yearSpan({ year_from: Number(row.ModelYear), year_to: Number(row.ModelYear) });
-    return car && years ? { ...car, years, source: "vin" } : null;
+    if (!car || !years) return null;
+    const specs = [];
+    for (const [label, field] of [
+      ["Trim", "Trim"],
+      ["Body", "BodyClass"],
+      ["Output (hp)", "EngineHP"],
+      ["Fuel", "FuelTypePrimary"],
+      ["Drive", "DriveType"],
+      ["Transmission", "TransmissionStyle"]
+    ]) {
+      const value = String(row[field] ?? "").trim();
+      if (!value || /^(0|not applicable|unknown|n\/a|not reported)$/i.test(value) || value.length > 85 || /[<>@\r\n]|\b[A-HJ-NPR-Z0-9]{17}\b|\d{6}/i.test(value)) continue;
+      specs.push([label, value]);
+    }
+    return { ...car, years, source: "vin", specs };
   }
   function createVin(scanner2) {
     let request = null, decoded = null;
@@ -1553,16 +2509,7 @@ footer {margin-top:12px; color:var(--dim); font-size:12px; text-align:center}
           return;
         }
         report([yearText(decoded.years), decoded.make, decoded.model].join(" ") + " · NHTSA vPIC, entered VIN only.");
-        for (const [label, key2] of [
-          ["Trim", "Trim"],
-          ["Body", "BodyClass"],
-          ["Output (hp)", "EngineHP"],
-          ["Fuel", "FuelTypePrimary"],
-          ["Drive", "DriveType"],
-          ["Transmission", "TransmissionStyle"]
-        ]) {
-          const value = String(row[key2] ?? "").trim();
-          if (!value || /^(0|not applicable|unknown|n\/a|not reported)$/i.test(value)) continue;
+        for (const [label, value] of decoded.specs) {
           const li = document.createElement("li");
           li.textContent = label + " · " + value.slice(0, 85);
           el("facts").append(li);
